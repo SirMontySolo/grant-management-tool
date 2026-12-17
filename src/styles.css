@@ -995,6 +995,156 @@ table.t td.when, table.t th.when { white-space: nowrap; }
 .brief-compose { display: flex; gap: 7px; padding: 10px 12px 12px; }
 .brief-compose .ctl { flex: 1; }
 
+/* ==========================================================================
+   The public site (/fund)
+
+   A different reading posture from the rest of the app: someone who does not
+   work here, on their own time, probably on a phone. So the measure is wider,
+   the type is bigger, the density drops, and nothing blinks or counts. It
+   borrows the same tokens so the two never look like different products.
+   ========================================================================== */
+
+.pub {
+  min-height: 100vh;
+  background: var(--surface);
+  color: var(--ink);
+}
+.pub-inner { max-width: 1060px; margin: 0 auto; padding: 0 28px; }
+
+/* The demonstration marker. Full width, above the masthead, in the warning
+   wash — it is the first thing on the page and it does not scroll away with
+   a footnote. */
+.pub-demo {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  padding: 9px 28px;
+  background: var(--warn-wash);
+  border-bottom: 1px solid var(--warn-border);
+  color: var(--warn-ink);
+  font-size: 12.5px; line-height: 1.5;
+}
+.pub-demo svg { align-self: center; flex: none; }
+.pub-demo strong { font-weight: 650; }
+.pub-demo span { color: var(--warn-ink); opacity: .92; }
+
+.pub-head { border-bottom: 1px solid var(--border); background: var(--surface); }
+.pub-head-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; }
+.pub-head-right { display: flex; align-items: center; gap: 14px; }
+.pub-year { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-3); }
+.pub-year .ctl { padding: 5px 8px; font-size: 12.5px; }
+
+/* The wordmark: Anthropic in italic, the fund's name in bold, one size apart
+   so the two read as a single lockup rather than two words that collided. */
+.wordmark { display: inline-flex; align-items: baseline; gap: 7px; letter-spacing: -0.01em; }
+.wordmark em { font-style: italic; font-weight: 450; color: var(--ink-2); }
+.wordmark strong { font-weight: 680; color: var(--ink); }
+.wordmark.lg { font-size: 19px; }
+.wordmark.sm { font-size: 15px; }
+
+/* ------------------------------------------------------------------- hero */
+.pub-hero { padding: 52px 0 44px; border-bottom: 1px solid var(--border); }
+.pub-hero h1 {
+  font-size: 40px; line-height: 1.1; font-weight: 640; letter-spacing: -0.025em;
+  margin: 0 0 14px; max-width: 18ch;
+}
+.nowrap { white-space: nowrap; }
+.pub-lede { font-size: 16px; line-height: 1.62; color: var(--ink-2); max-width: 62ch; margin: 0 0 34px; }
+
+.pub-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.fig { border-top: 2px solid var(--ink); padding-top: 12px; }
+.fig-value { font-size: 27px; font-weight: 640; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.fig-label { font-size: 12.5px; font-weight: 600; margin-top: 3px; }
+.fig-sub { font-size: 12px; color: var(--ink-3); margin-top: 3px; line-height: 1.45; }
+
+/* --------------------------------------------------------------- sections */
+.pub-section { padding: 46px 0; border-bottom: 1px solid var(--border); }
+.pub-section h2 { font-size: 23px; font-weight: 640; letter-spacing: -0.02em; margin: 0 0 6px; }
+.pub-section h3 { font-size: 13px; font-weight: 650; margin: 0 0 12px; color: var(--ink-2); }
+.pub-section-sub { font-size: 13.5px; line-height: 1.6; color: var(--ink-2); max-width: 70ch; margin: 0 0 24px; }
+.pub-muted { font-size: 12.5px; color: var(--ink-3); margin: 12px 0 0; }
+.pub-eyebrow {
+  font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--accent-ink); margin-bottom: 8px;
+}
+
+/* The report block: the one thing on the page we want read, so it gets the
+   wash and the only button. */
+.pub-report { background: var(--surface-2); }
+.pub-report-row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 44px; align-items: start; }
+.pub-report-main h2 { margin-bottom: 10px; }
+.pub-report-main p { font-size: 14.5px; line-height: 1.65; color: var(--ink-2); margin: 0 0 22px; max-width: 54ch; }
+.pub-report-facts { display: flex; flex-wrap: wrap; gap: 28px; margin: 0 0 24px; }
+.pub-report-facts dt { font-size: 11.5px; color: var(--ink-3); margin-bottom: 3px; }
+.pub-report-facts dd { margin: 0; font-size: 15px; font-weight: 620; font-variant-numeric: tabular-nums; }
+
+.pub-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 15px; border-radius: var(--radius-sm);
+  background: var(--ink); color: var(--ink-inv);
+  font-size: 13px; font-weight: 600; text-decoration: none;
+}
+.pub-btn:hover { opacity: .88; }
+
+.pub-results { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); padding: 18px 20px; }
+.pub-result-group + .pub-result-group { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.pub-result-program { font-size: 11px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 9px; }
+.pub-result { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; }
+.pub-result-value { font-size: 15px; font-weight: 640; font-variant-numeric: tabular-nums; flex: none; }
+.pub-result-unit { font-size: 11.5px; font-weight: 500; color: var(--ink-3); }
+.pub-result-name { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
+.pub-result-org { color: var(--ink-3); }
+
+.pub-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 44px; margin-top: 22px; }
+
+/* ------------------------------------------------------------- recipients */
+.pub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.pub-card {
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface); padding: 16px 17px;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.pub-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.pub-card-top h3 { font-size: 14.5px; font-weight: 640; color: var(--ink); margin: 0; line-height: 1.3; }
+.pub-amount { font-size: 13.5px; font-weight: 650; font-variant-numeric: tabular-nums; flex: none; }
+.pub-card-meta { font-size: 11.5px; color: var(--ink-3); }
+.pub-card-purpose { font-size: 13px; line-height: 1.58; color: var(--ink-2); margin: 2px 0 0; flex: 1; }
+.pub-card-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border);
+  font-size: 11.5px; color: var(--ink-3);
+}
+.pub-card-site { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ----------------------------------------------------------- beyond grants */
+.pub-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.pub-kind { background: var(--surface); padding: 16px 17px; }
+.pub-kind-value { font-size: 19px; font-weight: 640; font-variant-numeric: tabular-nums; }
+.pub-kind-label { font-size: 12px; color: var(--ink-2); margin-top: 3px; line-height: 1.4; }
+
+/* ------------------------------------------------------------------- foot */
+.pub-foot { padding: 34px 0 54px; background: var(--surface-2); }
+.pub-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.pub-foot-link { font-size: 12.5px; color: var(--ink-3); text-decoration: none; }
+.pub-foot-link:hover { color: var(--accent-ink); text-decoration: underline; }
+.pub-foot-demo {
+  font-size: 12.5px; line-height: 1.6; color: var(--warn-ink);
+  background: var(--warn-wash); border: 1px solid var(--warn-border);
+  border-radius: var(--radius-sm); padding: 12px 14px; margin: 0 0 14px; max-width: 78ch;
+}
+.pub-foot-note { font-size: 11.5px; line-height: 1.6; color: var(--ink-3); margin: 0; max-width: 78ch; }
+
+@media (max-width: 920px) {
+  .pub-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .pub-report-row, .pub-split { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .pub-hero h1 { font-size: 32px; }
+}
+@media (max-width: 560px) {
+  .pub-inner { padding: 0 18px; }
+  .pub-demo { padding-left: 18px; padding-right: 18px; }
+  .pub-figs { grid-template-columns: minmax(0, 1fr); }
+  .pub-hero { padding: 34px 0 30px; }
+  .pub-hero h1 { font-size: 27px; }
+}
+
 @media print {
   .sidebar, .topbar, .page-actions, .btn { display: none !important; }
   .app { grid-template-columns: 1fr; }

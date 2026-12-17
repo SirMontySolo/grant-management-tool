@@ -533,6 +533,9 @@ function seed() {
     amount: 150000, stage: 'active', period_start: '2026-01-01', period_end: '2026-12-31',
     purpose: 'Unrestricted general operating support for food security and case management in the Tenderloin.',
     requested_at: '2025-10-30', decision_at: '2025-12-08',
+    // planted: consent form sent with the agreement and never returned, so the
+    // fund may not name them publicly until someone chases it.
+    publicity: 'pending',
     approvals: [['legal', ...APPROVED('Dana Okonkwo', 360)], ['finance', ...APPROVED('Marcus Feld', 358)]],
     agreement: { template: 'GA-GOS', status: 'executed', drafted: '2025-12-10', sent: '2025-12-12', granteeSigned: '2025-12-18', ourSigned: '2025-12-19', effective: '2026-01-01' },
     payments: [['2026-01-05', 150000, 'paid', '2026-01-05', 'ach', null, d(-350), 'ACH 2026010502', d(-342)]],
@@ -588,6 +591,11 @@ function seed() {
     amount: 175000, stage: 'active', period_start: '2026-03-15', period_end: '2027-03-14',
     purpose: 'General operating support for plain-language guidance and navigator services for self-represented litigants.',
     requested_at: '2026-01-05', decision_at: '2026-02-26',
+    // Consent asked for and declined: they appear before courts against
+    // automated eligibility systems and would rather not be listed as funded
+    // by an AI company. A decision, not an omission — so nothing to chase, and
+    // the public page simply does not name them.
+    publicity: 'withheld',
     approvals: [['legal', ...APPROVED('Dana Okonkwo', 290)], ['finance', ...APPROVED('Marcus Feld', 288)]],
     agreement: { template: 'GA-GOS', status: 'executed', drafted: '2026-02-27', sent: '2026-03-02', granteeSigned: '2026-03-09', ourSigned: '2026-03-11', effective: '2026-03-15' },
     payments: [

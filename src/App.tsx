@@ -20,6 +20,7 @@ import Compliance from './pages/Compliance';
 import PublicBenefit from './pages/PublicBenefit';
 import Library from './pages/Library';
 import Tasks from './pages/Tasks';
+import Fund from './pages/Fund';
 
 /* ------------------------------------------------------------------ search */
 
@@ -160,7 +161,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
   },
 ];
 
-export default function App() {
+function InternalShell() {
   const { data: boot } = useQuery<Bootstrap>('/bootstrap');
   const { data: compliance } = useQuery<{ counts: { blocker: number; warning: number } }>('/compliance');
   const { data: run } = useQuery<{ totals: { count: number } }>('/payment-run');
@@ -263,5 +264,19 @@ export default function App() {
         </main>
       </div>
     </div>
+  );
+}
+
+/* The public page is not the internal tool with the sidebar hidden — it is a
+   different site that happens to be served from the same bundle. Routing it
+   above the shell means none of the shell's queries (findings, payment run,
+   overdue reports, agent tasks) are ever issued for a visitor who should not
+   see those numbers at all. */
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/fund" element={<Fund />} />
+      <Route path="*" element={<InternalShell />} />
+    </Routes>
   );
 }

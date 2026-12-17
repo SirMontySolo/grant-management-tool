@@ -8,6 +8,7 @@ import { money } from './routes/money.js';
 import { ops } from './routes/ops.js';
 import { insight } from './routes/insight.js';
 import { agentsRouter } from './routes/agents.js';
+import { publicSite } from './routes/publicsite.js';
 import { startRunner } from './lib/runner.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -24,7 +25,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use('/api', core, money, ops, insight, agentsRouter);
+app.use('/api', core, money, ops, insight, agentsRouter, publicSite);
 app.get('/api/health', (req, res) => res.json({ ok: true, seeded: isSeeded() }));
 
 app.use((err, req, res, next) => {

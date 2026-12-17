@@ -199,6 +199,44 @@ that one"* rather than a confident guess.
 
 ![Changes waiting on a decision](docs/img/agent-task-changes.png)
 
+### The public page
+
+The fund has a front door of its own at **`/fund`** — *Anthropic* **Philanthropic
+Fund** — for people who do not work here: a grantee deciding whether to apply, a
+journalist checking a figure, an employee showing their family what the company
+funds. The current Public Benefit Report, the key recipients, where the money
+went by programme and place, and the headline numbers.
+
+It is a different site that happens to share a bundle, not the internal tool
+with the sidebar hidden. It is routed above the app shell, so none of the
+internal queries — findings, the payment run, overdue reports, agent tasks — are
+ever issued for a visitor.
+
+The reason it has its own API is consent, not convenience:
+
+- **Money in aggregate is public.** A funder reports what it gave away; a total
+  names nobody, so the headline figures cover every grant.
+- **A grantee is named only where consent was granted** and the grant is cleared
+  for the report. Pending is not granted. Withheld is not granted.
+- **A reported result is quoted only where the grant behind it may be named**,
+  because a result without its grantee is either meaningless or
+  re-identifiable.
+
+`server/routes/publicsite.js` is the only place those tests live, and it never
+loads a diligence, payment, approval or correspondence table. In the demo data
+two FY2026 grants are held back: one whose consent form went out with the
+agreement and never came back — which the rules engine raises as
+`PUBLICITY_CONSENT_PENDING` for someone to chase — and one where the grantee
+asked not to be listed, which is a decision rather than an omission and so
+raises nothing. The page states the difference rather than quietly showing a
+shorter list than its own totals imply.
+
+Because the page carries a real company's name, the demonstration marker is
+unmissable by design: a band above the masthead, and a footer that says plainly
+it is not affiliated with, endorsed by, or operated by Anthropic.
+
+![The public page](docs/img/fund-home.png)
+
 ### Reporting out
 
 - **Public benefit** — grants plus everything else the company gives that is
@@ -230,6 +268,7 @@ entity, and a before/after diff.
 | **Budget** | Allocation against commitments and cash out, by programme |
 | **Public benefit** | Source data for the annual report |
 | **Agent tasks** | Delegated work: create, monitor, decide on every change, notify |
+| **The fund** (`/fund`) | The public page: current report, key recipients, where it went |
 | **Library** | Templates, registers, the complete change log |
 
 ![A grant](docs/img/grant-detail.png)
@@ -253,7 +292,7 @@ server/
   lib/agents.js     the six agent playbooks — suggest / plan / execute
   lib/runner.js     the task loop, autonomy guards, proposal application
   lib/briefing.js   the pre-run briefing — a dry run, rolled back
-  routes/           core · money · ops · insight · agents
+  routes/           core · money · ops · insight · agents · publicsite
 src/
   pages/            one file per screen
   components/       ui.tsx · charts.tsx · FindingRow.tsx · BriefChat.tsx · icons.tsx

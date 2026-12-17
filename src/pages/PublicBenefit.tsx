@@ -5,7 +5,7 @@ import { num, pct, place, titleCase, usd, usdShort } from '../lib/format';
 import type { Grant, Metric } from '../lib/types';
 import { Badge, Btn, Callout, Card, Empty, Loading, Segmented, Stat } from '../components/ui';
 import { RankedBars } from '../components/charts';
-import { IconDownload } from '../components/icons';
+import { IconDownload, IconGlobe } from '../components/icons';
 
 interface PBData {
   fiscalYear: number;
@@ -45,6 +45,9 @@ export default function PublicBenefit() {
           <select className="ctl" value={fy} onChange={(e) => setFy(Number(e.target.value))} aria-label="Fiscal year">
             {data.availableYears.map((y) => <option key={y} value={y}>FY{y}</option>)}
           </select>
+          <Btn onClick={() => window.open('/fund', '_blank', 'noopener')}>
+            <IconGlobe size={14} /> View the public page
+          </Btn>
           <Btn onClick={() => window.print()}><IconDownload size={14} /> Print / PDF</Btn>
         </div>
       </div>

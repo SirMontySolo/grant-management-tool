@@ -517,3 +517,59 @@ export interface BriefTurn extends BriefAnswer {
   role: 'human' | 'agent';
   onIds?: number[];
 }
+
+/* ---------------------------------------------------------- public site --
+   What /api/public/fund returns. Deliberately a narrow shape: if a field is
+   not here, the public page cannot render it, whatever the database holds. */
+
+export interface FundRecipient {
+  id: number;
+  grant_number: string;
+  title: string;
+  program_area: string;
+  grant_type: string;
+  purpose_statement: string | null;
+  usd_amount: number;
+  period_start: string | null;
+  period_end: string | null;
+  is_multi_year: number;
+  org_id: number;
+  org_name: string;
+  website: string | null;
+  mission: string | null;
+  country: string | null;
+  city: string | null;
+  state: string | null;
+}
+
+export interface FundResult {
+  name: string;
+  unit: string | null;
+  target_value: number | null;
+  reported_value: number | null;
+  period_label: string | null;
+  grant_id: number;
+  program_area: string;
+  org_name: string;
+}
+
+export interface FundPage {
+  fiscalYear: number;
+  availableYears: number[];
+  headline: {
+    committed: number;
+    paid: number;
+    nonGrantValue: number;
+    combined: number;
+    grantCount: number;
+    granteeCount: number;
+    placeCount: number;
+    programCount: number;
+  };
+  byProgram: { name: string; value: number }[];
+  byPlace: { name: string; value: number }[];
+  nonGrant: { category: string; value: number; n: number }[];
+  recipients: FundRecipient[];
+  results: FundResult[];
+  withheldCount: number;
+}
