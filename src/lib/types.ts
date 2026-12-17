@@ -700,3 +700,98 @@ export interface ApplicationDetail {
   drafts: OutreachDraft[];
   headroom: AppScore['headroom'];
 }
+
+/* --------------------------------------------------------- employee giving */
+
+export interface GivingPolicy {
+  fiscal_year: number;
+  match_ratio: number;
+  annual_cap_usd: number;
+  minimum_gift_usd: number;
+  volunteer_rate_usd: number;
+  volunteer_hours_cap: number;
+}
+
+export interface MatchReason {
+  kind: 'stop' | 'note';
+  code: string;
+  label: string;
+  detail: string;
+  instead?: string;
+}
+
+export interface MatchAssessment {
+  eligible: boolean;
+  amount: number;
+  basis: string;
+  reasons: MatchReason[];
+}
+
+export interface EmployeeGift {
+  id: number;
+  ref: string;
+  staff_name: string;
+  staff_email: string;
+  fiscal_year: number;
+  kind: 'one_off' | 'payroll' | 'volunteer_hours';
+  org_id: number | null;
+  org_name: string;
+  org_ein: string | null;
+  org_kind: string | null;
+  amount_usd: number;
+  hours: number | null;
+  benefit_received: number;
+  benefit_note: string | null;
+  occurred_at: string;
+  receipt_ref: string | null;
+  note: string | null;
+  match_requested: number;
+  match_status: 'not_requested' | 'pending' | 'approved' | 'declined' | 'paid';
+  match_amount_usd: number;
+  match_decided_at: string | null;
+  match_decided_by: string | null;
+  match_note: string | null;
+  paid_at: string | null;
+  assessment: MatchAssessment;
+}
+
+export interface PayrollPledge {
+  id: number;
+  staff_name: string;
+  org_name: string;
+  per_period_usd: number;
+  periods_per_yr: number;
+  started_at: string;
+  ended_at: string | null;
+}
+
+export interface MyGiving {
+  me: { name: string; email: string };
+  fiscalYear: number;
+  availableYears: number[];
+  policy: GivingPolicy;
+  gifts: EmployeeGift[];
+  pledges: PayrollPledge[];
+  totals: {
+    given: number; matched: number; hours: number; hoursUsed: number;
+    capRemaining: number; hoursRemaining: number; pledgedPerYear: number; waiting: number;
+  };
+  suggestions: {
+    id: number; legal_name: string; mission: string | null;
+    city: string | null; state: string | null; country: string; grants: number;
+  }[];
+}
+
+export interface GivingProgramme {
+  policy: GivingPolicy;
+  fiscalYear: number;
+  availableYears: number[];
+  gifts: EmployeeGift[];
+  pending: EmployeeGift[];
+  totals: {
+    participants: number; given: number; matched: number; unpaid: number;
+    hours: number; waiting: number; blocked: number; payable: number;
+  };
+  refusals: { code: string; label: string; n: number; detail: string }[];
+  byOrg: { name: string; employees: number; given: number; matched: number }[];
+}

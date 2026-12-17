@@ -637,3 +637,83 @@ CREATE TABLE IF NOT EXISTS outreach_drafts (
   decided_note    TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_outreach_app ON outreach_drafts(application_id, status);
+
+-- --------------------------------------------------------------------------
+-- Employee giving
+--
+-- A matched gift is a charitable contribution by the company, not a payroll
+-- perk. That single fact decides the shape of these tables: a match that is
+-- approved has to be payable, reportable and defensible on the same terms as
+-- any other grant, and it has to be refused for the same reasons — a gift to
+-- a body that is not a public charity, a gift where the donor got something
+-- back, a contribution into a donor-advised fund that has not yet reached a
+-- working charity.
+--
+-- So the employee's gift and the company's match are stored as two different
+-- things on one row. What the employee did is theirs and is never edited by
+-- us; what the company decided is ours and carries a decider and a reason.
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS giving_policy (
+  id                  INTEGER PRIMARY KEY CHECK (id = 1),
+  fiscal_year         INTEGER NOT NULL,
+  match_ratio         REAL NOT NULL DEFAULT 1.0,   -- 1.0 = dollar for dollar
+  annual_cap_usd      REAL NOT NULL DEFAULT 25000, -- matched per employee per year
+  minimum_gift_usd    REAL NOT NULL DEFAULT 25,
+  volunteer_rate_usd  REAL NOT NULL DEFAULT 30,    -- dollars-for-doers, per hour
+  volunteer_hours_cap REAL NOT NULL DEFAULT 40,    -- paid hours per employee per year
+  updated_at          TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS employee_gifts (
+  id               INTEGER PRIMARY KEY,
+  ref              TEXT NOT NULL UNIQUE,         -- EG-2026-0001
+  staff_name       TEXT NOT NULL,
+  staff_email      TEXT NOT NULL,
+  fiscal_year      INTEGER NOT NULL,
+
+  -- what the employee did
+  kind             TEXT NOT NULL,   -- one_off | payroll | volunteer_hours
+  org_id           INTEGER REFERENCES organizations(id),
+  org_name         TEXT NOT NULL,   -- as the employee wrote it
+  org_ein          TEXT,
+  org_kind         TEXT,            -- public_charity | daf | political | individual |
+                                    -- religious_sectarian | school_tuition | membership |
+                                    -- foreign_charity | unknown
+  amount_usd       REAL NOT NULL DEFAULT 0,
+  hours            REAL,
+  benefit_received REAL NOT NULL DEFAULT 0,  -- fair market value of anything received back
+  benefit_note     TEXT,
+  occurred_at      TEXT NOT NULL,
+  receipt_ref      TEXT,            -- NULL means no receipt on file
+  note             TEXT,
+
+  -- what the company decided
+  match_requested  INTEGER NOT NULL DEFAULT 0,
+  match_status     TEXT NOT NULL DEFAULT 'not_requested',
+                                    -- not_requested | pending | approved | declined | paid
+  match_amount_usd REAL NOT NULL DEFAULT 0,
+  match_decided_at TEXT,
+  match_decided_by TEXT,
+  match_note       TEXT,            -- why it was approved at this figure, or refused
+  paid_at          TEXT,
+
+  created_at       TEXT NOT NULL,
+  updated_at       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gifts_staff ON employee_gifts(staff_email, fiscal_year);
+CREATE INDEX IF NOT EXISTS idx_gifts_match ON employee_gifts(match_status);
+
+-- A standing instruction out of payroll. Kept apart from the gifts it
+-- generates so that stopping a pledge never rewrites what was already given.
+CREATE TABLE IF NOT EXISTS payroll_pledges (
+  id             INTEGER PRIMARY KEY,
+  staff_name     TEXT NOT NULL,
+  staff_email    TEXT NOT NULL,
+  org_id         INTEGER REFERENCES organizations(id),
+  org_name       TEXT NOT NULL,
+  per_period_usd REAL NOT NULL,
+  periods_per_yr INTEGER NOT NULL DEFAULT 24,
+  started_at     TEXT NOT NULL,
+  ended_at       TEXT,
+  created_at     TEXT NOT NULL
+);

@@ -6,6 +6,7 @@ import type { Bootstrap, Finding, Grant, Organization } from './lib/types';
 import {
   IconAgent, IconBudget, IconDashboard, IconDoc, IconGlobe, IconGrants, IconLibrary,
   IconMail, IconMoney, IconMoon, IconOrg, IconReport, IconSearch, IconShield, IconSun,
+  IconUsers,
 } from './components/icons';
 
 import Dashboard from './pages/Dashboard';
@@ -23,6 +24,7 @@ import Tasks from './pages/Tasks';
 import Fund from './pages/Fund';
 import Apply from './pages/Apply';
 import Inbound from './pages/Inbound';
+import Giving from './pages/Giving';
 
 /* ------------------------------------------------------------------ search */
 
@@ -132,7 +134,7 @@ interface NavItem {
   label: string;
   icon: (p: { size?: number; className?: string }) => JSX.Element;
   end?: boolean;
-  key?: 'findings' | 'payments' | 'reports' | 'tasks' | 'inbound';
+  key?: 'findings' | 'payments' | 'reports' | 'tasks' | 'inbound' | 'giving';
 }
 
 const NAV: { label: string; items: NavItem[] }[] = [
@@ -153,6 +155,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
       { to: '/grants', label: 'Grants', icon: IconGrants },
       { to: '/grantees', label: 'Grantees', icon: IconOrg },
       { to: '/budget', label: 'Budget', icon: IconBudget },
+      { to: '/giving', label: 'Employee giving', icon: IconUsers, key: 'giving' },
     ],
   },
   {
@@ -171,6 +174,7 @@ function InternalShell() {
   const { data: overdue } = useQuery<unknown[]>('/deliverables?overdue=true');
   const { data: agentTasks } = useQuery<{ totals: { needs_you: number } }>('/agent-tasks');
   const { data: inbound } = useQuery<{ totals: { stale: number; pendingDrafts: number } }>('/applications?round=open');
+  const { data: giving } = useQuery<{ totals: { waiting: number } }>('/giving/programme');
 
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'light');
   useEffect(() => {
@@ -189,6 +193,7 @@ function InternalShell() {
       n: (inbound?.totals.stale ?? 0) + (inbound?.totals.pendingDrafts ?? 0),
       tone: (inbound?.totals.stale ?? 0) > 0 ? 'crit' : 'warn',
     },
+    giving: { n: giving?.totals.waiting ?? 0, tone: 'warn' },
   };
 
   return (
@@ -269,6 +274,7 @@ function InternalShell() {
               <Route path="/public-benefit" element={<PublicBenefit />} />
               <Route path="/library" element={<Library />} />
               <Route path="/inbound" element={<Inbound />} />
+              <Route path="/giving" element={<Giving />} />
               <Route path="/tasks" element={<Tasks />} />
             </Routes>
           </div>

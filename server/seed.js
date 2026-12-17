@@ -30,7 +30,7 @@ export const PROGRAM_AREAS = [
 ];
 
 function wipe() {
-  const tables = ['outreach_drafts','application_events','applications','agent_notifications','agent_task_events','agent_tasks','agents','notification_settings','finding_waivers','activity_log','tasks','public_benefit_entries','communications','budgets','documents','metrics','deliverables','payments','payment_batches','agreements','agreement_templates','approvals','conditions','grants','diligence_checks','contacts','organizations','staff'];
+  const tables = ['payroll_pledges','employee_gifts','giving_policy','outreach_drafts','application_events','applications','agent_notifications','agent_task_events','agent_tasks','agents','notification_settings','finding_waivers','activity_log','tasks','public_benefit_entries','communications','budgets','documents','metrics','deliverables','payments','payment_batches','agreements','agreement_templates','approvals','conditions','grants','diligence_checks','contacts','organizations','staff'];
   db.exec('PRAGMA foreign_keys = OFF');
   for (const t of tables) run(`DELETE FROM ${t}`);
   // No AUTOINCREMENT columns, so rowids naturally restart from 1 on an empty table.
@@ -848,9 +848,10 @@ function seed() {
   }
 
   seedApplications();
+  seedGiving();
   seedAgentRuns();
 
-  const counts = ['organizations','grants','payments','deliverables','approvals','diligence_checks','documents','public_benefit_entries','agents','agent_tasks','applications','outreach_drafts']
+  const counts = ['organizations','grants','payments','deliverables','approvals','diligence_checks','documents','public_benefit_entries','agents','agent_tasks','applications','outreach_drafts','employee_gifts']
     .map((t) => `${t}=${one(`SELECT COUNT(*) n FROM ${t}`).n}`).join('  ');
   return counts;
 }
@@ -1084,6 +1085,103 @@ function seedApplications() {
     }
     if (a.note) ev(a.moved, 'note', a.note);
   }
+}
+
+
+/* Employee giving.
+
+   The gifts here are chosen so that every refusal in the policy is visible to
+   someone reading the screen: a gala ticket where only part is a gift, a
+   contribution into a donor-advised fund that has not reached a charity yet,
+   a crowdfunding page for a colleague's neighbour, a gift with no receipt, a
+   political donation made in good faith. Each one was given by someone who
+   meant well, which is exactly why the refusal has to explain itself. */
+function seedGiving() {
+  insert('giving_policy', {
+    id: 1, fiscal_year: 2026, match_ratio: 1.0, annual_cap_usd: 25000,
+    minimum_gift_usd: 25, volunteer_rate_usd: 30, volunteer_hours_cap: 40,
+    updated_at: now(),
+  });
+
+  const EMAIL = {
+    'Jordan Reyes': 'jordan.reyes@example.com',
+    'Priya Raman': 'priya.raman@example.com',
+    'Dana Okonkwo': 'dana.okonkwo@example.com',
+    'Marcus Feld': 'marcus.feld@example.com',
+    'Elena Vasquez': 'elena.vasquez@example.com',
+    'Tomas Lindqvist': 'tomas.lindqvist@example.com',
+    'Aisha Bello': 'aisha.bello@example.com',
+  };
+
+  const GIFTS = [
+    // --- Jordan's own year, which is what "My giving" opens on ------------
+    ['Jordan Reyes', 'one_off', 'Tenderloin Neighbourhood Table', 'public_charity', 1200, null, -210, 'RCPT-TNT-8821', 0, null, 'approved', 1200, 'Dollar for dollar. No adjustments.'],
+    ['Jordan Reyes', 'volunteer_hours', 'Tenderloin Neighbourhood Table', 'public_charity', 0, 16, -140, null, 0, null, 'approved', 480, '16 hours at $30 an hour'],
+    ['Jordan Reyes', 'one_off', 'Rio Grande Adult Learning Network', 'public_charity', 500, null, -64, 'RCPT-RG-2210', 0, null, 'approved', 500, 'Dollar for dollar. No adjustments.'],
+    // the gala: a real gift with a dinner inside it
+    ['Jordan Reyes', 'one_off', 'Harbor Light Community Clinics', 'public_charity', 750, null, -31, 'RCPT-HL-4417', 180, 'Dinner and a seat at the autumn benefit', 'pending', 0, null,
+      'Benefit gala — two seats at the autumn dinner.'],
+    // --- the cases the policy has to catch --------------------------------
+    ['Aisha Bello', 'one_off', 'Bay Commons Charitable Trust', 'daf', 2500, null, -18, 'RCPT-BC-0099', 0, null, 'pending', 0, null,
+      'Contribution into my donor-advised fund; I will recommend grants from it next quarter.'],
+    ['Marcus Feld', 'one_off', 'Hollow Creek Teachers Collaborative', 'public_charity', 3000, null, -12, null, 0, null, 'pending', 0, null,
+      'Gave by card at the school fundraiser; the receipt has not come through yet.'],
+    ['Elena Vasquez', 'one_off', 'Committee for Responsible Technology Policy', 'political', 1000, null, -26, 'RCPT-CRTP-77', 0, null, 'pending', 0, null,
+      'Advocacy group working on automated decision-making in state law.'],
+    ['Dana Okonkwo', 'one_off', 'GoFundMe — medical costs for a neighbour', 'individual', 400, null, -9, null, 0, null, 'pending', 0, null,
+      'A neighbour of a colleague; the page is in her own name.'],
+    ['Tomas Lindqvist', 'one_off', 'Northgate Youth Robotics', 'public_charity', 20, null, -40, 'RCPT-NYR-301', 0, null, 'pending', 0, null,
+      'Small gift at the regional championship.'],
+    ['Priya Raman', 'one_off', 'Open Ledger Policy Project', 'public_charity', 15000, null, -120, 'RCPT-OL-5512', 0, null, 'approved', 15000, 'Dollar for dollar. No adjustments.'],
+    ['Priya Raman', 'one_off', 'Fulton Street Workforce Alliance', 'public_charity', 12000, null, -44, 'RCPT-FS-7781', 0, null, 'pending', 0, null,
+      'Year-end gift.'],
+    ['Aisha Bello', 'volunteer_hours', 'Alderpoint Civic Media', 'public_charity', 0, 22, -75, null, 0, null, 'approved', 660, '22 hours at $30 an hour'],
+    ['Marcus Feld', 'volunteer_hours', 'Cedar Street Food Bank', 'public_charity', 0, 48, -30, null, 0, null, 'pending', 0, null,
+      'Weekly shifts since the spring.'],
+    ['Elena Vasquez', 'one_off', 'Ubuntu Digital Futures Trust', 'foreign_charity', 900, null, -55, 'RCPT-UDF-220', 0, null, 'approved', 900, 'Dollar for dollar. Charity outside the US'],
+    ['Dana Okonkwo', 'one_off', 'St Columba’s Parish', 'religious_sectarian', 600, null, -88, 'RCPT-SC-11', 0, null, 'pending', 0, null,
+      'Annual gift to my parish.'],
+    /* The hardest one on the queue, and the reason the rules engine reads the
+       diligence table from here. Everything about this gift is in order — a
+       real receipt, a real charity, a thoughtful note — and the company still
+       cannot match it, because our own Pub. 78 check on this organisation came
+       back failed. The employee did nothing wrong, and the refusal has to say
+       so. */
+    ['Priya Raman', 'one_off', 'Ridgeline Mutual Aid Collective', 'public_charity', 450, null, -26, 'RCPT-RMA-0042', 0, null, 'pending', 0, null,
+      'They ran the cooling centre on my street through the August heat.'],
+  ];
+
+  let n = 0;
+  for (const [name, kind, org, orgKind, amount, hours, when, receipt, benefit, benefitNote, status, matched, matchNote, note] of GIFTS) {
+    n += 1;
+    const known = one('SELECT id FROM organizations WHERE legal_name = ?', org);
+    insert('employee_gifts', {
+      ref: `EG-2026-${String(n).padStart(4, '0')}`,
+      staff_name: name, staff_email: EMAIL[name], fiscal_year: 2026,
+      kind, org_id: known?.id ?? null, org_name: org, org_ein: null, org_kind: orgKind,
+      amount_usd: amount, hours: hours ?? null,
+      benefit_received: benefit ?? 0, benefit_note: benefitNote ?? null,
+      occurred_at: d(when), receipt_ref: receipt ?? null, note: note ?? null,
+      match_requested: 1, match_status: status,
+      match_amount_usd: matched ?? 0,
+      match_decided_at: status === 'approved' ? ts(when + 3) : null,
+      match_decided_by: status === 'approved' ? 'Jordan Reyes' : null,
+      match_note: matchNote ?? null,
+      created_at: ts(when), updated_at: ts(when),
+    });
+  }
+
+  insert('payroll_pledges', {
+    staff_name: 'Jordan Reyes', staff_email: EMAIL['Jordan Reyes'],
+    org_id: one('SELECT id FROM organizations WHERE legal_name = ?', 'Rio Grande Adult Learning Network')?.id ?? null,
+    org_name: 'Rio Grande Adult Learning Network',
+    per_period_usd: 75, periods_per_yr: 24, started_at: '2026-02-01', ended_at: null, created_at: ts(-320),
+  });
+  insert('payroll_pledges', {
+    staff_name: 'Aisha Bello', staff_email: EMAIL['Aisha Bello'],
+    org_id: null, org_name: 'Cedar Street Food Bank',
+    per_period_usd: 40, periods_per_yr: 24, started_at: '2026-06-01', ended_at: null, created_at: ts(-200),
+  });
 }
 
 /* A few runs already on the board, so the page opens on work in progress

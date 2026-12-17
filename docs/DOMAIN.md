@@ -275,6 +275,70 @@ task, because what a run was authorised on is part of the record of it.
 
 ---
 
+## Matching employees' own giving
+
+A matching gift is not a payroll benefit dressed up as philanthropy. It is a
+charitable contribution by the company, made to the charity the employee chose,
+and it belongs in the same place as a grant: the same bank account, the same
+line on the return, the same figure in the annual report. Everything that
+follows comes from taking that literally.
+
+**The company's deduction is its own.** The employee deducts what they gave;
+the company deducts what it matched. The two are separate contributions that
+happen to arrive on the same day. This is why the company needs the charity's
+acknowledgement on file rather than the employee's word: the receipt is what
+makes the transaction a contribution rather than a transfer, and it is the
+company's own substantiation that is at stake, not only the employee's.
+
+**Only the gift part is matched.** Where the employee received something of
+value — a dinner, a seat at a table, an auction lot, a tournament place — the
+contribution is the amount above that value, and the rest is a purchase. The
+same quid pro quo arithmetic the company applies to its own sponsorships
+applies here, which is why the form asks what the employee received rather than
+inferring it. A $750 gala ticket against $180 of dinner is a $570 gift.
+
+**A contribution into a donor-advised fund is not yet a gift to a charity.**
+The employee's own deduction happens at that moment, which is what makes this
+confusing to explain, but the money has not reached an operating charity and
+may not for years. There is nothing for the company to match until the employee
+recommends a grant out of the fund to a named charity — at which point there
+is, and the programme says so rather than leaving the refusal to sound
+arbitrary.
+
+**A gift to an individual is not a charitable contribution**, however good the
+cause and however real the need. Personal crowdfunding pages are the common
+case and the hardest refusal to write, because the employee is usually right
+about the need. The question is only whether there is a 501(c)(3) on the other
+side to make a grant to.
+
+**Political and lobbying organisations are out**, and the line is drawn at the
+organisation rather than at the particular gift. A company that matches into
+527s and 501(c)(4)s is making political expenditures through its staff, and
+nobody involved wants to find that out afterwards.
+
+**Religious organisations are in for their charitable programmes** — the food
+bank, the shelter, the school open to everyone — and out for worship, religious
+education and the upkeep of a congregation. The distinction is awkward to
+administer and worth administering: refusing a congregation outright would
+exclude a large share of the charitable work actually done in most communities.
+
+**Volunteering is a different arithmetic.** The company pays the charity an
+hourly rate for time the employee gave, which makes it a grant to that charity
+rather than a match of anything, so there is no receipt to ask for and no
+deductible portion to compute. It is capped in hours rather than dollars, and
+the hours are the employee's own either way.
+
+**Our own diligence binds the match.** If the company's Pub. 78 check,
+auto-revocation screen or sanctions screen failed an organisation, the company
+cannot send money there — and a matching gift is company money. The employee
+may give wherever they like; the refusal is about the company's position, not
+their judgement, and the programme is written to say that plainly rather than
+return a bare *not eligible*.
+
+**The figure in the annual report comes from what was paid**, not from what was
+approved. Paying the approved matches writes a single entry keyed on its
+source, so re-running the payment corrects the figure rather than adding to it.
+
 ## A note on the vocabulary
 
 | Term | Meaning here |
@@ -289,3 +353,5 @@ task, because what a run was authorised on is part of the record of it.
 | **ED** | Equivalency determination |
 | **DAF** | Donor-advised fund |
 | **Pub. 78 / BMF** | The IRS listings used to verify charitable status |
+| **Matching gift** | A contribution by the company, to the charity an employee chose, triggered by that employee's own gift |
+| **Quid pro quo** | A payment partly for a gift and partly for something received; only the excess is a contribution |

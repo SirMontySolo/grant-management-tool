@@ -95,6 +95,8 @@ function loadPortfolio() {
   const checks = all('SELECT * FROM diligence_checks');
   const budgets = all('SELECT * FROM budgets');
   const waivers = all('SELECT * FROM finding_waivers');
+  const gifts = all('SELECT * FROM employee_gifts');
+  const pbEntries = all('SELECT * FROM public_benefit_entries');
 
   const byId = (rows) => new Map(rows.map((r) => [r.id, r]));
   const group = (rows, key) => {
@@ -110,6 +112,7 @@ function loadPortfolio() {
 
   return {
     orgs, grants, payments, deliverables, approvals, agreements, conditions, documents, checks, budgets, waivers,
+    gifts, pbEntries,
     orgById: byId(orgs),
     grantById: byId(grants),
     paysByGrant: group(payments, 'grant_id'),
@@ -696,6 +699,99 @@ export function evaluate() {
     }
   }
 
+  // =========================================================================
+  // H. Employee giving
+  //
+  // A matched gift is a charitable contribution by the company. The money
+  // leaves the same account as a grant, lands on the same tax return and is
+  // counted in the same annual report — so the same questions get asked of it.
+  // What makes it harder to police is that nobody is chasing it: a grantee
+  // emails when a payment is late, an employee mostly assumes the company
+  // forgot and says nothing.
+  //
+  // Two of these are deliberately one finding rather than one per gift. A
+  // queue of undecided requests is a single visit to a single screen, and
+  // eight unpaid matches are a single payment run. Splitting them would put
+  // the same piece of work on the list eight times.
+  // =========================================================================
+  {
+    const giftFy = Math.max(...P.gifts.map((g) => g.fiscal_year), new Date(T).getUTCFullYear());
+    const thisYear = P.gifts.filter((g) => g.fiscal_year === giftFy);
+
+    // H1 — requests sitting undecided. The employee has already parted with
+    // the money; we are the only ones who can close the loop.
+    const waiting = thisYear
+      .filter((g) => g.match_status === 'pending' && -daysUntil(g.occurred_at) >= 21)
+      .sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));
+    if (waiting.length) {
+      const longest = -daysUntil(waiting[0].occurred_at);
+      add({
+        code: 'GIVING_MATCH_WAITING',
+        severity: longest >= 60 ? 'warning' : 'advisory',
+        title: `${waiting.length} match ${waiting.length === 1 ? 'request has' : 'requests have'} been waiting over three weeks`,
+        detail: `The longest is ${waiting[0].staff_name}'s — ${money(waiting[0].amount_usd)} to ${waiting[0].org_name}, given ${fmtDate(waiting[0].occurred_at)}, ${longest} days ago.`,
+        remedy: 'Work the queue on Employee giving: approve, or decline with a reason they can read.',
+        entityType: 'employee_giving', entityId: giftFy,
+        amount: waiting.reduce((s, g) => s + g.amount_usd, 0),
+      });
+    }
+
+    // H2 — approved and never paid. A promise the company made and dropped.
+    const unpaid = thisYear
+      .filter((g) => g.match_status === 'approved' && g.match_decided_at && -daysUntil(g.match_decided_at) >= 30)
+      .sort((a, b) => a.match_decided_at.localeCompare(b.match_decided_at));
+    if (unpaid.length) {
+      const oldest = -daysUntil(unpaid[0].match_decided_at);
+      add({
+        code: 'GIVING_APPROVED_UNPAID',
+        severity: 'warning',
+        title: `${money(unpaid.reduce((s, g) => s + g.match_amount_usd, 0))} of approved matches has not been paid`,
+        detail: `${unpaid.length} approved ${unpaid.length === 1 ? 'match' : 'matches'}, the oldest decided ${fmtDate(unpaid[0].match_decided_at)} — ${oldest} days ago. Each charity has been told to expect it.`,
+        remedy: 'Run the match payment on Employee giving, or tell the employees why it is held.',
+        entityType: 'employee_giving', entityId: giftFy,
+        amount: unpaid.reduce((s, g) => s + g.match_amount_usd, 0),
+      });
+    }
+
+    // H3 — the sharp one, and the one that stays per gift, because each is a
+    // separate refusal that needs its own written reason. If our own screening
+    // failed an organisation, we cannot match a gift to it: that is company
+    // money going somewhere the company already decided it would not send it.
+    for (const gift of thisYear) {
+      if (!['pending', 'approved'].includes(gift.match_status) || !gift.org_id) continue;
+      const failed = (P.checksByOrg.get(gift.org_id) || []).filter((c) => c.status === 'failed');
+      if (!failed.length) continue;
+      const org = P.orgById.get(gift.org_id) || {};
+      add({
+        code: 'GIVING_ORG_FAILED_DILIGENCE',
+        severity: 'blocker',
+        title: 'A match is queued to an organisation our own diligence failed',
+        detail: `${gift.staff_name} gave ${money(gift.amount_usd)} to ${org.legal_name || gift.org_name}, where the ${failed.map((c) => CHECK_LABELS[c.check_type] ?? c.check_type).join(' and ')} came back failed. An employee may give wherever they like; the company may not follow them there.`,
+        remedy: 'Decline the match and say plainly that the refusal is about us, not about their judgement.',
+        entityType: 'employee_gift', entityId: gift.id, amount: gift.amount_usd,
+        orgId: gift.org_id, orgName: org.legal_name || gift.org_name,
+      });
+    }
+
+    // H4 — the figure in the annual report against the figure in the ledger.
+    const paid = thisYear
+      .filter((g) => g.match_status === 'paid')
+      .reduce((s, g) => s + g.match_amount_usd, 0);
+    const reported = P.pbEntries
+      .filter((e) => e.fiscal_year === giftFy && e.source === 'employee_giving')
+      .reduce((s, e) => s + e.usd_value, 0);
+    if (paid > 0 && Math.round(paid) !== Math.round(reported)) {
+      add({
+        code: 'GIVING_UNRECONCILED',
+        severity: 'warning',
+        title: 'Matched giving does not reconcile with the public benefit report',
+        detail: `${money(paid)} paid in matches for FY${giftFy}; ${money(reported)} carried in the report. The annual report reads the second figure.`,
+        remedy: 'Re-run the match payment, which rewrites the entry, or correct the entry by hand and note why.',
+        entityType: 'public_benefit', entityId: giftFy, amount: Math.abs(paid - reported),
+      });
+    }
+  }
+
   const rank = { blocker: 0, warning: 1, advisory: 2 };
   out.sort((a, b) => {
     if (a.waived !== b.waived) return a.waived ? 1 : -1;
@@ -754,4 +850,8 @@ export const RULE_CATALOG = [
   ['PUBLICITY_CONSENT_PENDING', 'Publicity consent pending', 'Named-grantee consent unresolved on an active grant.'],
   ['BUDGET_OVERCOMMITTED', 'Programme over budget', 'Commitments exceed the allocation.'],
   ['BUDGET_UNDERCOMMITTED', 'Programme under budget', 'Tracking under 60% with the year closing.'],
+  ['GIVING_MATCH_WAITING', 'Match requests left undecided', 'An employee has been waiting over three weeks on a decision.'],
+  ['GIVING_APPROVED_UNPAID', 'Approved match unpaid', 'A match approved over 30 days ago has not been disbursed.'],
+  ['GIVING_ORG_FAILED_DILIGENCE', 'Match queued to a failed organisation', 'A gift is queued for matching to an organisation our own screening failed.'],
+  ['GIVING_UNRECONCILED', 'Matched giving unreconciled', 'Matches paid do not equal the figure carried in the public benefit report.'],
 ];

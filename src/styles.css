@@ -1252,6 +1252,59 @@ table.t td.when, table.t th.when { white-space: nowrap; }
 .cell-sub.crit { color: var(--crit-ink); }
 .when .crit { color: var(--crit-ink); font-weight: 600; }
 
+/* ---------------------------------------------------- employee giving */
+
+/* A gift and what the company made of it, on one card. The reasons matter
+   more than the amount — an employee who is told "not eligible" and nothing
+   else cannot tell whether they, the charity, or the policy is at fault. */
+.gift { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 13px; background: var(--surface-2); }
+.gift-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.gift-org { font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.gift-meta { font-size: 11.5px; color: var(--ink-3); margin-top: 3px; line-height: 1.5; }
+.gift-figures { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex: none; }
+.gift-given { font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.gift-note { font-size: 12px; line-height: 1.6; color: var(--ink-2); margin: 9px 0 0; font-style: italic; }
+.gift-outcome { font-size: 12.5px; line-height: 1.6; color: var(--ink-2); margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border); }
+.gift-would { font-size: 12.5px; line-height: 1.6; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border); }
+.gift-basis { color: var(--ink-3); }
+.gift-actions { display: flex; align-items: center; gap: 8px; margin-top: 11px; flex-wrap: wrap; }
+.gift-err { font-size: 12px; color: var(--crit-ink); }
+
+/* The rule that caught it, what it means, and — where there is one — the
+   thing the employee can actually do instead. */
+.reason { display: flex; gap: 9px; align-items: flex-start; padding: 9px 11px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); }
+.reason svg { flex: none; margin-top: 2px; }
+.reason.stop { background: var(--crit-wash); border-color: var(--crit-border); }
+.reason.stop svg, .reason.stop .reason-label { color: var(--crit-ink); }
+.reason.note { background: var(--warn-wash); border-color: var(--warn-border); }
+.reason.note svg, .reason.note .reason-label { color: var(--warn-ink); }
+.reason-label { font-size: 12.5px; font-weight: 650; }
+.reason-detail { font-size: 12px; line-height: 1.55; color: var(--ink-2); margin: 3px 0 0; }
+.reason-instead { font-size: 12px; line-height: 1.55; color: var(--ink-2); margin: 5px 0 0; font-weight: 550; }
+
+.pledge { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.pledge-org { font-size: 13px; font-weight: 600; }
+.pledge-meta { font-size: 11.5px; color: var(--ink-3); margin-top: 3px; line-height: 1.5; }
+.pledge-total { font-size: 12px; line-height: 1.55; color: var(--ink-2); }
+
+.sugg { padding-bottom: 9px; border-bottom: 1px solid var(--border); }
+.sugg:last-child { padding-bottom: 0; border-bottom: 0; }
+.sugg-name { font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+.sugg-mission { font-size: 11.5px; color: var(--ink-3); line-height: 1.5; margin-top: 2px; }
+
+.rules-list { margin: 0; padding-left: 17px; }
+.rules-list li { font-size: 12px; line-height: 1.65; color: var(--ink-2); margin-bottom: 6px; }
+.rules-list li:last-child { margin-bottom: 0; }
+
+.refusal { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.refusal:last-child { padding-bottom: 0; border-bottom: 0; }
+.refusal-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.refusal-label { font-size: 12.5px; font-weight: 600; }
+.refusal-n { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink-3); flex: none; }
+.refusal-detail { font-size: 11.5px; line-height: 1.55; color: var(--ink-3); margin: 3px 0 0; }
+
+.giving-modal-text { font-size: 13px; line-height: 1.65; color: var(--ink-2); margin: 0 0 14px; }
+
 @media print {
   .sidebar, .topbar, .page-actions, .btn { display: none !important; }
   .app { grid-template-columns: 1fr; }

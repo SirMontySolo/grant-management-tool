@@ -82,6 +82,7 @@ The rule groups:
 | Documents | No executed agreement on file, no IRS determination letter |
 | Lifecycle | Ready to close, overrunning, stalled in intake, publicity consent outstanding |
 | Budget | Over-committed, or under-committed with the year closing |
+| Employee giving | Match requests left undecided, approved matches never paid, a match queued to an organisation our own screening failed, matched giving that does not reconcile with the public benefit report |
 
 One underlying problem produces one finding. A missing W-9 at an organisation
 with three open grants is one piece of work, and the finding lists all three
@@ -246,6 +247,56 @@ verified until diligence runs.
 
 ![A drafted letter waiting on a person](docs/img/inbound-draft.png)
 
+### Employee giving
+
+Staff give their own money, and the company matches it. That match is a
+charitable contribution by the company — it leaves the same account as a grant,
+lands on the same tax return, and is counted in the same annual report — so it
+is approved, paid and reported on the same terms, and refused for the same
+reasons.
+
+The screen the employee sees is the one that mattered to get right. A matching
+programme that says *not eligible* and stops has communicated nothing: the
+person cannot tell whether they made a mistake, the charity did, or the policy
+is simply mean. Every refusal here names the rule, explains it in a sentence,
+and where there is something to do instead, says what:
+
+- A **contribution into a donor-advised fund** is not yet a gift to a charity.
+  *Once you recommend a grant out of the fund to a specific charity, send us
+  that and we will match it.*
+- A **gift to an individual or a crowdfunding page** has no charity on the
+  other side to make the grant to. *If a 501(c)(3) is administering the fund,
+  give through them and we can match that.*
+- **Political and lobbying organisations** are outside the programme. *This is
+  a line the company does not get to blur, whatever the cause.*
+- A **religious congregation** is matched for its charitable programmes — a
+  food bank, a shelter, a school open to all — but not for worship or the
+  upkeep of a congregation.
+- **No receipt on file.** The charity's acknowledgement is what makes this a
+  contribution rather than a transfer.
+
+Two rules carry the most weight. If the employee **received something** for
+their gift — a dinner, a ticket, an auction item — only the part above its
+value is a gift, and only that part is matched: a $750 gala gift with $180 of
+dinner matches at $570, and the card says so in those words. And if the
+company's **own diligence failed** the organisation, the match is refused on
+the company's account, not the employee's judgement — the person did nothing
+wrong, and the refusal has to say so.
+
+Approving never takes a typed amount. The approver may refuse an eligible gift,
+but the figure comes from the policy, so a generous mood cannot quietly become
+a precedent. Paying the approved matches writes a single `matching_gifts` row
+into the public benefit entries, keyed on its source, so a second payment run
+cannot double-count what the annual report then reads.
+
+Volunteering is the other arithmetic: hours rather than dollars, paid to the
+charity at an hourly rate, capped per year, and assessed without a receipt
+check because there is nothing to receipt.
+
+![What an employee sees](docs/img/giving-mine.png)
+
+![The programme, and what the rules caught](docs/img/giving-programme.png)
+
 ### The public page
 
 The fund has a front door of its own at **`/fund`** — *Anthropic* **Philanthropic
@@ -316,6 +367,7 @@ entity, and a before/after diff.
 | **Public benefit** | Source data for the annual report |
 | **Agent tasks** | Delegated work: create, monitor, decide on every change, notify |
 | **Inbound** | Applications from the public form: scored, staged, with the letter drafted |
+| **Employee giving** | What staff give and what the company matches — with every refusal explained |
 | **The fund** (`/fund`) | The public page: current report, key recipients, where it went |
 | **Apply** (`/apply`) | The public application form: eligibility answered first |
 | **Library** | Templates, registers, the complete change log |
@@ -331,9 +383,9 @@ printed.
 
 ```
 server/
-  schema.sql        28 tables; the design notes are in the header
+  schema.sql        31 tables; the design notes are in the header
   db.js             node:sqlite wrapper
-  lib/rules.js      the rules engine — 33 rules, one evaluator
+  lib/rules.js      the rules engine — 37 rules, one evaluator
   lib/dates.js      bank holidays, banking days, fiscal years
   lib/templates.js  7 agreement templates and the merge-field renderer
   lib/places.js     state and country names for reporting
@@ -342,7 +394,9 @@ server/
   lib/runner.js     the task loop, autonomy guards, proposal application
   lib/briefing.js   the pre-run briefing — a dry run, rolled back
   lib/intake.js     eligibility gates, scoring, rounds, drafted outreach
-  routes/           core · money · ops · insight · agents · publicsite · intake
+  lib/giving.js     the matching-gift policy and what it refuses, with reasons
+  routes/           core · money · ops · insight · agents · publicsite ·
+                    intake · giving
 src/
   pages/            one file per screen
   components/       ui.tsx · charts.tsx · FindingRow.tsx · BriefChat.tsx · icons.tsx

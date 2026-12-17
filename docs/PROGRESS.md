@@ -5,6 +5,48 @@ done and what is next. Newest first.
 
 ## Done
 
+### Employee giving — `/giving`
+What staff give themselves, and what the company matches. Two tabs on one
+screen: *My giving* for anyone, *The programme* for whoever runs it.
+
+- `server/lib/giving.js` — the policy (`giving_policy`, one row) and
+  `assessMatch()`, which returns `{eligible, amount, basis, reasons[]}`. Every
+  refusal names the rule, explains it, and where there is one gives the thing
+  to do instead. The volunteer-hours branch returns early: no receipt test, no
+  deductible, hours capped rather than dollars.
+- Refusal codes: `DAF_CONTRIBUTION`, `POLITICAL`, `INDIVIDUAL_OR_CROWDFUND`,
+  `SECTARIAN`, `TUITION`, `DUES`, `STATUS_UNKNOWN`, `NO_RECEIPT`,
+  `BELOW_MINIMUM`, `OUR_DILIGENCE_FAILED`; notes for `FOREIGN`,
+  `BENEFIT_UNSTATED`, `HOURS_CAP`, `CAP_PARTIAL`, `CAP_REACHED`.
+- `OUR_DILIGENCE_FAILED` reads the `diligence_checks` table: a match to an
+  organisation our own screening failed is refused on the company's account,
+  and the wording says the employee did nothing wrong. The approve route has
+  **no fallback assessment** — if the year view cannot assess the gift it
+  refuses, because the weaker test is the one that must never pay.
+- `server/routes/giving.js` — `/giving/me`, `/giving/programme`, log a gift,
+  payroll pledges, approve (amount comes from the policy, never from the
+  request body), decline (reason required), and `/giving/pay`, which **upserts
+  one** `public_benefit_entries` row keyed on `source = 'employee_giving'` so a
+  second run cannot double-count.
+- Three tables: `giving_policy`, `employee_gifts`, `payroll_pledges`.
+- `src/pages/Giving.tsx` and the `.gift-*` / `.reason` / `.pledge` / `.sugg` /
+  `.refusal` styles.
+- Four new rules (engine now 37): `GIVING_MATCH_WAITING` and
+  `GIVING_APPROVED_UNPAID` are deliberately **one finding each**, not one per
+  gift — a queue is one visit and eight unpaid matches are one payment run.
+  `GIVING_ORG_FAILED_DILIGENCE` stays per gift, because each needs its own
+  written refusal. `GIVING_UNRECONCILED` compares matches paid against the
+  figure the annual report reads.
+- Sixteen seeded gifts across seven staff, each exercising a branch, including
+  a $750 gala ticket against $180 of dinner (matches at $570) and a gift to
+  Ridgeline Mutual Aid Collective, whose Pub. 78 check failed — everything
+  about that gift is in order and it still cannot be matched.
+- Verified in the browser in both themes: logged a gift, approved one (waiting
+  11 → 10), declined one (the button stays disabled until a reason is typed,
+  10 → 9), ran the payment ($19,340 across 8 matches) and confirmed a second
+  run is refused and the public benefit entry is written once. No console
+  errors. Compliance 50 → 53 findings (blocker 15 → 16).
+
 ### Inbound intake — `/apply` (public) and `/inbound` (internal)
 Public application form, scoring, rounds, and outreach drafted for approval.
 
