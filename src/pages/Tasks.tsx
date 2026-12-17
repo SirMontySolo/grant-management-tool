@@ -426,7 +426,7 @@ function TaskPanel({ id, onClose, onDerive }: { id: number; onClose: () => void;
               <KV>
                 <KVRow k="Autonomy">
                   {task.autonomy === 'auto'
-                    ? 'Applies its own low-risk changes. Payments, grant stages, diligence and agreements still stop for you.'
+                    ? 'Applies its own low-risk changes. Payments, grant stages, diligence, agreements and matched gifts still stop for you.'
                     : 'Every change waits for your approval.'}
                 </KVRow>
                 <KVRow k="Schedule">
@@ -1043,8 +1043,8 @@ function NewTask({ from, onClose, onDone }: { from?: AgentTask[]; onClose: () =>
                   <span className="choice-main">
                     <strong>Apply low-risk changes automatically</strong>
                     <span className="t-sub">
-                      Internal notes and reminders only. Payments, grant stages, diligence records and agreements
-                      stop for you whatever this is set to.
+                      Internal notes and reminders only. Payments, grant stages, diligence records,
+                      agreements and matched employee gifts stop for you whatever this is set to.
                     </span>
                   </span>
                 </label>

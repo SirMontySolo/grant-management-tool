@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '../lib/api';
 import { num, pct, place, titleCase, usd, usdShort } from '../lib/format';
-import type { Grant, Metric } from '../lib/types';
+import type { GivingProgramme, Grant, Metric } from '../lib/types';
 import { Badge, Btn, Callout, Card, Empty, Loading, Segmented, Stat } from '../components/ui';
 import { RankedBars } from '../components/charts';
 import { IconDownload, IconGlobe } from '../components/icons';
@@ -24,12 +24,19 @@ export default function PublicBenefit() {
   const [fy, setFy] = useState(thisYear);
   const { data, loading } = useQuery<PBData>(`/public-benefit?fy=${fy}`);
   const [tab, setTab] = useState<'narrative' | 'grants' | 'beyond'>('narrative');
+  const { data: giving } = useQuery<GivingProgramme>(`/giving/programme?fy=${fy}`);
 
   if (loading && !data) return <Loading rows={6} />;
   if (!data) return <Empty title="Could not load the data" />;
 
   const t = data.totals;
   const unverified = data.nonGrant.filter((e) => !e.verified);
+
+  /* Matched employee giving only reaches these figures once it is paid, which
+     is the right rule — the report says what went out, not what was agreed —
+     but it means the one moment somebody compiles the report is the one moment
+     they need telling that an approved pile is sitting outside it. */
+  const owed = giving?.totals.unpaid ?? 0;
 
   return (
     <div className="stack" style={{ gap: 14 }}>
@@ -65,11 +72,18 @@ export default function PublicBenefit() {
         />
       </div>
 
-      {(data.consentOutstanding > 0 || unverified.length > 0) && (
+      {(data.consentOutstanding > 0 || unverified.length > 0 || owed > 0) && (
         <Callout tone="warn">
           <strong>Before this goes to print:</strong>{' '}
           {data.consentOutstanding > 0 && `${data.consentOutstanding} grantee${data.consentOutstanding === 1 ? ' has' : 's have'} not confirmed whether they may be named. `}
-          {unverified.length > 0 && `${unverified.length} non-grant entr${unverified.length === 1 ? 'y has' : 'ies have'} not been verified with the owning team.`}
+          {unverified.length > 0 && `${unverified.length} non-grant entr${unverified.length === 1 ? 'y has' : 'ies have'} not been verified with the owning team. `}
+          {owed > 0 && (
+            <>
+              {usd(owed, { maximumFractionDigits: 0 })} of matched employee giving is approved and
+              unpaid, so it is not in these figures yet —{' '}
+              <Link className="linkish" to="/giving">pay it</Link> and it will be.
+            </>
+          )}
         </Callout>
       )}
 

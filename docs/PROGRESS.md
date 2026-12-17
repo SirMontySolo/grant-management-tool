@@ -5,6 +5,36 @@ done and what is next. Newest first.
 
 ## Done
 
+### A seventh agent: the giving queue reviewer
+Works the matching-gift pile. Three outcomes per request, and the third is
+the one worth having.
+
+- **Qualifies** → propose the match at the policy's figure. The amount is read
+  from `programmeYear()`, the same view the screen and the approve route use,
+  so the agent cannot reach a different answer from the one a person sees.
+- **Refused** → propose a decline *and write the paragraph the employee will
+  read*. "Not eligible" on its own tells someone who gave their own money
+  nothing.
+- **Only waiting** → neither. A gift with no receipt yet is not refused, it is
+  waiting on one email, and writing *declined* on it closes something the
+  employee could have fixed in a minute. `assessMatch` now flags
+  `fixable` on `NO_RECEIPT` and `STATUS_UNKNOWN`; the agent proposes a task to
+  ask, and the request stays pending. The screen reads the same flag: the
+  reason is drawn in warn rather than crit, and the disabled button says
+  *Waiting on them* rather than *Cannot match*.
+- `employee_gifts` added to `PROTECTED`, so an agent on `auto` may never match
+  or decline on its own. **Verified**: an auto task over the whole queue ended
+  `needs_review` with `changes_applied: 0` and the gift untouched.
+- Two bugs this turned up. The briefing keeps its own copy of the protected
+  list and the startup assertion caught the drift immediately — which is what
+  it was written for. And `employee_gifts` was protected but not *writable*,
+  so the proposal could not be approved by anyone: a new startup check now
+  asserts `PROTECTED ⊆ WRITABLE`, because a protected table that is not
+  writable produces proposals nobody can accept.
+- **Verified in the browser**: ran it over all 10 requests, approved the
+  $570 Harbor Light match, and the record reads `match_decided_by: Jordan
+  Reyes` — the person who approved it, not the agent that drafted it.
+
 ### Print styles
 Printing is a supported output, not an accident: a grant record carried into a
 meeting, the payment run taken to Finance, Needs attention worked through on

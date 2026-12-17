@@ -152,6 +152,7 @@ than a black box:
 | **Agreement drafter** | Picks the template, fills the merge fields, flags what it cannot fill |
 | **Closeout reviewer** | Checks whether a grant past its period is genuinely finished |
 | **Finance reconciler** | Finds disbursements paid but never tied to the ledger |
+| **Giving queue reviewer** | Works the matching-gift queue: the policy's arithmetic on the ones that qualify, a written reason on the ones that do not, and a request for what is missing on the ones that are only waiting |
 
 - **Create** a task from scratch — pick the agent, tick the scope (what the
   agent says is outstanding is pre-ticked, urgent ones flagged), set autonomy,
@@ -391,7 +392,7 @@ server/
   lib/templates.js  7 agreement templates and the merge-field renderer
   lib/places.js     state and country names for reporting
   lib/audit.js      activity log and diffing
-  lib/agents.js     the six agent playbooks — suggest / plan / execute
+  lib/agents.js     the seven agent playbooks — suggest / plan / execute
   lib/runner.js     the task loop, autonomy guards, proposal application
   lib/briefing.js   the pre-run briefing — a dry run, rolled back
   lib/intake.js     eligibility gates, scoring, rounds, drafted outreach

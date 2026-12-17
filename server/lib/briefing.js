@@ -25,13 +25,15 @@ import { agentByKey, playbookFor, countLabel } from './agents.js';
 
 /* Tables an agent may never write without a person, whatever its autonomy.
    Kept in step with the runner's own list by the test at the bottom. */
-export const PROTECTED_TABLES = ['payments', 'grants', 'diligence_checks', 'agreements'];
+export const PROTECTED_TABLES = ['payments', 'grants', 'diligence_checks', 'agreements', 'employee_gifts'];
 
 const TABLE_NAMES = {
   payments: 'the payment schedule',
   grants: 'the grant record',
   diligence_checks: 'the diligence file',
   agreements: 'agreements',
+  employee_gifts: 'matched employee giving',
+  outreach_drafts: 'drafted letters to applicants',
   communications: 'the contact log',
   deliverables: 'reporting deadlines',
   conditions: 'grant conditions',

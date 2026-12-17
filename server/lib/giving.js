@@ -84,7 +84,15 @@ const RECIPIENT = {
  */
 export function assessMatch(gift, { policy: p = policy(), usedThisYear = 0, failedChecks = [] } = {}) {
   const reasons = [];
-  const stop = (code, label, detail, instead) => reasons.push({ kind: 'stop', code, label, detail, instead });
+  /* Two kinds of stop, and the difference matters more than it looks. A gift
+     to a political campaign is refused and that is the end of it. A gift with
+     no receipt yet is not refused at all — it is waiting on one email. Writing
+     "declined" on the second kind closes something the employee could have
+     fixed in a minute, so the flag travels with the reason and the agent and
+     the screen both read it. */
+  const FIXABLE = new Set(['NO_RECEIPT', 'STATUS_UNKNOWN']);
+  const stop = (code, label, detail, instead) =>
+    reasons.push({ kind: 'stop', code, label, detail, instead, fixable: FIXABLE.has(code) });
   const note = (code, label, detail) => reasons.push({ kind: 'note', code, label, detail });
 
   /* Volunteering is a different arithmetic: hours, not dollars, and the grant

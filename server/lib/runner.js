@@ -7,8 +7,8 @@
 
    The safety property that matters: a PROPOSAL does nothing until someone
    approves it, and even an agent set to apply its own changes is refused on
-   the tables where a mistake is expensive — payments, grant stages, diligence
-   and agreements always stop for a person.
+   the tables where a mistake is expensive — payments, grant stages, diligence,
+   agreements and matched employee gifts always stop for a person.
    --------------------------------------------------------------------------- */
 
 import { all, one, insert, update, now } from '../db.js';
@@ -17,15 +17,28 @@ import { agentByKey, playbookFor, countLabel } from './agents.js';
 import { todayISO } from './dates.js';
 
 /* Tables an agent may never write without a human decision, whatever its
-   autonomy setting: money, lifecycle, the compliance record, the paper. */
-export const PROTECTED = new Set(['payments', 'grants', 'diligence_checks', 'agreements']);
+   autonomy setting: money, lifecycle, the compliance record, the paper — and
+   a matched gift, which is company money going out of the same account as a
+   grant, decided on a colleague's own contribution. */
+export const PROTECTED = new Set(['payments', 'grants', 'diligence_checks', 'agreements', 'employee_gifts']);
 
 /* Tables an agent may touch at all. Anything else is rejected outright rather
    than trusted, so a bad playbook cannot reach the audit log or the schema. */
 const WRITABLE = new Set([
-  'payments', 'grants', 'diligence_checks', 'agreements',
+  'payments', 'grants', 'diligence_checks', 'agreements', 'employee_gifts',
   'communications', 'tasks', 'deliverables', 'conditions',
 ]);
+
+/* These two lists do different jobs and it is worth being clear which. If a
+   table is missing from WRITABLE, no agent can touch it at all, approved or
+   not. If it is in PROTECTED, an agent may propose a change to it and a
+   person may approve that proposal — what it may never do is apply the
+   change by itself. Every PROTECTED table must therefore also be WRITABLE,
+   or its proposals would be unapprovable: the agent would have written a
+   change nobody, including a human, could accept. */
+for (const t of PROTECTED) {
+  if (!WRITABLE.has(t)) throw new Error(`${t} is protected but not writable: its proposals could never be approved.`);
+}
 
 const seqFor = (taskId) =>
   (one('SELECT COALESCE(MAX(seq), 0) AS n FROM agent_task_events WHERE task_id = ?', taskId)?.n ?? 0) + 1;

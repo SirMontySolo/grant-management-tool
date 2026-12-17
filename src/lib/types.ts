@@ -718,6 +718,9 @@ export interface MatchReason {
   label: string;
   detail: string;
   instead?: string;
+  /* A stop the employee can clear — a receipt to forward, an EIN to look up —
+     as against one that is simply a refusal. */
+  fixable?: boolean;
 }
 
 export interface MatchAssessment {

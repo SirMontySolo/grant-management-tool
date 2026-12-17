@@ -22,6 +22,7 @@ import { all, one } from '../db.js';
 import { FRESHNESS, requiredChecks, CHECK_LABELS } from './rules.js';
 import { TEMPLATES, render, suggestTemplate } from './templates.js';
 import { todayISO, addDays, daysBetween, daysUntil, fmtDate, isBankingDay, nextBankingDay, holidayName } from './dates.js';
+import { programmeYear } from './giving.js';
 
 const money = (n) => `$${Math.round(n ?? 0).toLocaleString('en-US')}`;
 const OPEN_STAGES = "('intake','diligence','approval','agreement','active','closeout')";
@@ -120,6 +121,21 @@ export const AGENTS = [
     writes: ['tasks'],
     default_autonomy: 'approve',
     est_minutes: 4,
+  },
+  {
+    key: 'giving-queue',
+    name: 'Giving queue reviewer',
+    summary: 'Works the matching-gift queue: the arithmetic on the ones that qualify, a written reason on the ones that do not.',
+    detail:
+      'Every pending match is assessed against the same policy the screen uses, so the figure is never '
+      + 'the agent\'s opinion of a fair amount. Where the policy refuses, the agent drafts the paragraph '
+      + 'the employee will read, because "not eligible" on its own tells someone who gave their own money '
+      + 'nothing at all. Both outcomes are proposals: no match is approved or declined without a person.',
+    scope_kind: 'gift',
+    scope_noun: 'requests',
+    writes: ['employee_gifts', 'tasks'],
+    default_autonomy: 'approve',
+    est_minutes: 3,
   },
 ];
 
@@ -643,6 +659,151 @@ export const PLAYBOOKS = {
               assignee: finance?.name ?? 'Finance', priority: age > 45 ? 'high' : 'normal',
               status: 'open', note: `Paid ${fmtDate(p.paid_date)} with ${gap}.`,
               created_at: '@now',
+            },
+          }],
+        }),
+      };
+    },
+  },
+
+  /* --------------------------------------------------------------------- */
+  /* The queue nobody is chasing. A grantee emails when a payment is late; an
+     employee who gave their own money mostly assumes the company forgot and
+     says nothing, so this pile is the one that quietly grows. */
+  'giving-queue': {
+    suggest() {
+      const fy = Number(todayISO().slice(0, 4));
+      return programmeYear(fy).pending.map((g) => {
+        const waited = Math.abs(daysUntil(g.occurred_at));
+        const a = g.assessment;
+        /* Volunteering is hours, not dollars; "$0 given" would be a lie about
+           somebody's Saturdays. */
+        const gave = g.kind === 'volunteer_hours'
+          ? `${g.hours} hours`
+          : `${money(g.amount_usd)} given`;
+        return {
+          id: g.id,
+          label: `${g.staff_name} — ${g.org_name}`,
+          sub: a.eligible
+            ? `${gave} · would match ${money(a.amount)} · waiting ${waited}d`
+            : `${gave} · ${a.reasons.find((r) => r.kind === 'stop')?.label ?? 'cannot be matched'} · waiting ${waited}d`,
+          urgent: waited >= 45,
+        };
+      });
+    },
+    plan(task) {
+      const fy = Number(todayISO().slice(0, 4));
+      const byId = new Map(programmeYear(fy).gifts.map((g) => [g.id, g]));
+      return JSON.parse(task.scope_ids).map((id) => {
+        const g = byId.get(id);
+        return { key: 'assess', label: `${g?.staff_name ?? `gift ${id}`} — ${g?.org_name ?? ''}`.trim(), args: { id } };
+      });
+    },
+    execute(task, step) {
+      const raw = one('SELECT * FROM employee_gifts WHERE id = ?', step.args.id);
+      if (!raw) return { status: 'fail', note: 'That request has gone away.' };
+      if (raw.match_status !== 'pending') {
+        return { status: 'ok', note: `Already ${raw.match_status.replace(/_/g, ' ')} — nothing to decide.` };
+      }
+
+      /* The same year view the screen and the approve route read, so the
+         agent cannot reach a different answer from the one a person sees. */
+      const g = programmeYear(raw.fiscal_year).gifts.find((x) => x.id === raw.id);
+      if (!g) return { status: 'fail', note: 'Could not assess it against this year\'s policy.' };
+      const a = g.assessment;
+      const waited = Math.abs(daysUntil(g.occurred_at));
+      const notes = a.reasons.filter((r) => r.kind === 'note');
+      const stops = a.reasons.filter((r) => r.kind === 'stop');
+
+      if (a.eligible) {
+        const gave = g.kind === 'volunteer_hours'
+          ? `${g.hours} hours to`
+          : `${money(g.amount_usd)} to`;
+        return {
+          status: 'ok',
+          note: `${g.staff_name} gave ${gave} ${g.org_name} ${waited} days ago. The policy matches ${money(a.amount)}.`,
+          detail: `${a.basis}${notes.length ? ` · ${notes.map((r) => r.label).join('; ')}` : ''}`,
+          proposal: makeProposal(`Match ${money(a.amount)} to ${g.org_name}`, {
+            detail: `${a.basis}.${notes.length ? `\n\n${notes.map((r) => `${r.label} — ${r.detail}`).join('\n\n')}` : ''}\n\nThe figure comes from the policy, not from the agent. Approving records you as the person who decided it.`,
+            summary: `Matched ${g.staff_name}'s gift to ${g.org_name} — ${money(a.amount)}`,
+            orgId: g.org_id,
+            ops: [{
+              op: 'update', table: 'employee_gifts', id: g.id,
+              data: {
+                match_status: 'approved',
+                match_amount_usd: a.amount,
+                match_decided_at: '@now',
+                match_decided_by: '@actor',
+                match_note: `${a.basis}. ${notes.map((r) => r.label).join('; ') || 'No adjustments.'}`,
+                updated_at: '@now',
+              },
+            }],
+          }),
+        };
+      }
+
+      /* A refusal that does not explain itself is the thing this whole screen
+         exists to prevent, so the agent writes the paragraph rather than
+         leaving a person to compose it from a rule code. */
+      const first = stops[0];
+      const reason = [
+        first ? first.detail : 'The policy does not allow a match on this gift.',
+        first?.instead,
+      ].filter(Boolean).join(' ');
+
+      /* The distinction the agent must not get wrong. A gift with no receipt
+         yet is not refused — it is waiting on one email, and writing
+         "declined" on it closes something the employee could have fixed in a
+         minute. Only a stop that nothing will clear becomes a decline. */
+      const blocking = stops.filter((r) => !r.fixable);
+      if (!blocking.length) {
+        /* Naming the thing wanted, not the rule that noticed it is missing:
+           "waiting on a receipt" is a sentence, "waiting on no receipt on
+           file" is a rule code with the serial numbers filed off. */
+        const WANTED = { NO_RECEIPT: 'a receipt', STATUS_UNKNOWN: 'the charity\'s EIN' };
+        const missing = stops.map((r) => WANTED[r.code] ?? r.label.toLowerCase()).join(' and ');
+        return {
+          status: 'warn',
+          note: `${g.staff_name}'s gift to ${g.org_name} is waiting on ${missing} — ${waited} days so far. It is held, not refused.`,
+          detail: reason,
+          proposal: makeProposal(`Ask ${g.staff_name} for what is missing, and leave the request open`, {
+            detail: `${reason}\n\nThis is not a decline. The request stays pending and the match is still available once the gap is closed; the task is a reminder that somebody has to ask.`,
+            summary: `Opened a task to ask ${g.staff_name} for ${missing}`,
+            orgId: g.org_id,
+            ops: [{
+              op: 'insert', table: 'tasks',
+              data: {
+                title: `Ask ${g.staff_name} for ${missing} — ${g.org_name}`,
+                org_id: g.org_id,
+                due_date: addDays(todayISO(), 5),
+                assignee: '@actor',
+                priority: waited >= 45 ? 'high' : 'normal',
+                status: 'open',
+                note: `${money(g.amount_usd)} given ${fmtDate(g.occurred_at)}. The match is held until this is cleared, not refused.`,
+                created_at: '@now',
+              },
+            }],
+          }),
+        };
+      }
+
+      return {
+        status: 'warn',
+        note: `${g.staff_name}'s gift to ${g.org_name} cannot be matched: ${blocking.map((r) => r.label).join('; ')}.`,
+        detail: `Waiting ${waited} days. ${reason}`,
+        proposal: makeProposal(`Decline the match, and tell ${g.staff_name} why`, {
+          detail: `This is the text ${g.staff_name} will read:\n\n${reason}\n\nRead it before you approve it. The agent can get the rule right and still get the tone wrong, and this one is going to a colleague who gave their own money.`,
+          summary: `Declined the match on ${g.staff_name}'s gift to ${g.org_name}`,
+          orgId: g.org_id,
+          ops: [{
+            op: 'update', table: 'employee_gifts', id: g.id,
+            data: {
+              match_status: 'declined',
+              match_amount_usd: 0,
+              match_decided_at: '@now',
+              match_decided_by: '@actor',
+              match_note: reason,
+              updated_at: '@now',
             },
           }],
         }),

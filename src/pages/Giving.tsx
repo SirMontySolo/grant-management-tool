@@ -43,9 +43,12 @@ const STATUS: Record<string, { tone: 'good' | 'warn' | 'crit' | 'neutral'; label
 };
 
 function Reason({ r }: { r: MatchReason }) {
+  /* A stop the employee can clear is not a refusal, and it should not be
+     dressed in the colour of one. */
+  const tone = r.kind === 'stop' && !r.fixable ? 'stop' : 'note';
   return (
-    <div className={`reason ${r.kind}`}>
-      {r.kind === 'stop' ? <IconAlert size={14} /> : <IconInfo size={14} />}
+    <div className={`reason ${tone}`}>
+      {tone === 'stop' ? <IconAlert size={14} /> : <IconInfo size={14} />}
       <div>
         <div className="reason-label">{r.label}</div>
         <p className="reason-detail">{r.detail}</p>
@@ -63,6 +66,8 @@ function GiftRow({ g, showWho, onAct }: { g: EmployeeGift; showWho?: boolean; on
   const [err, setErr] = useState<string | null>(null);
   const stops = g.assessment.reasons.filter((r) => r.kind === 'stop');
   const notes = g.assessment.reasons.filter((r) => r.kind === 'note');
+  /* Held, not refused: every stop on it is something somebody can clear. */
+  const held = stops.length > 0 && stops.every((r) => r.fixable);
   const decided = ['approved', 'declined', 'paid'].includes(g.match_status);
 
   return (
@@ -121,14 +126,21 @@ function GiftRow({ g, showWho, onAct }: { g: EmployeeGift; showWho?: boolean; on
             variant="primary"
             size="sm"
             disabled={!g.assessment.eligible}
-            title={g.assessment.eligible ? undefined : 'The policy does not allow a match on this gift.'}
+            title={
+              g.assessment.eligible ? undefined
+                : held ? 'Not refused — it is waiting on something the employee can send.'
+                : 'The policy does not allow a match on this gift.'
+            }
             onClick={async () => {
               setErr(null);
               try { await api.post(`/giving/gifts/${g.id}/approve`); onAct(); }
               catch (e) { setErr((e as { message: string }).message); }
             }}
           >
-            <IconCheck size={13} /> {g.assessment.eligible ? `Match ${usd(g.assessment.amount, { maximumFractionDigits: 0 })}` : 'Cannot match'}
+            <IconCheck size={13} />{' '}
+            {g.assessment.eligible
+              ? `Match ${usd(g.assessment.amount, { maximumFractionDigits: 0 })}`
+              : held ? 'Waiting on them' : 'Cannot match'}
           </Btn>
           <Btn size="sm" onClick={() => { setWhy(stops[0]?.detail ?? ''); setDeclining(true); }}>Decline</Btn>
           {err && <span className="gift-err">{err}</span>}
