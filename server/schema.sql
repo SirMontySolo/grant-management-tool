@@ -1,0 +1,417 @@
+-- ============================================================================
+-- Grants management system — schema
+-- Design notes:
+--  * Every mutating route writes to activity_log. The log is the audit trail;
+--    nothing is hard-deleted that an auditor might need.
+--  * Diligence is modelled as discrete, individually-expiring checks rather than
+--    columns on the org, because the thing that bites you is a check that was
+--    done once and went stale — and because an auditor asks "show me the check,
+--    who ran it, when, and the evidence".
+--  * Conditions and deliverables are first-class so the rules engine can reason
+--    about "unmet condition" and "missing document" without string-matching notes.
+-- ============================================================================
+
+PRAGMA foreign_keys = ON;
+
+-- --------------------------------------------------------------------------
+-- People at Anthropic who touch a grant
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS staff (
+  id            INTEGER PRIMARY KEY,
+  name          TEXT NOT NULL,
+  email         TEXT NOT NULL UNIQUE,
+  title         TEXT,
+  department    TEXT,                 -- Public Benefit, Legal, Finance, Comms, Tax
+  is_active     INTEGER NOT NULL DEFAULT 1
+);
+
+-- --------------------------------------------------------------------------
+-- Organizations: grantees, fiscal sponsors, DAF sponsors, regranting intermediaries
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS organizations (
+  id                  INTEGER PRIMARY KEY,
+  legal_name          TEXT NOT NULL,
+  dba                 TEXT,
+  ein                 TEXT,                       -- NULL for foreign orgs
+  registration_id     TEXT,                       -- non-US charity registration number
+  org_type            TEXT NOT NULL,              -- see docs/DOMAIN.md
+  foundation_status   TEXT,                       -- 509(a)(1) / 509(a)(2) / 509(a)(3) / private_foundation
+  website             TEXT,
+  mission             TEXT,
+  country             TEXT NOT NULL DEFAULT 'US',
+  city                TEXT,
+  state               TEXT,
+  address             TEXT,
+  postal_code         TEXT,
+  is_fiscal_sponsor   INTEGER NOT NULL DEFAULT 0,
+  is_daf_sponsor      INTEGER NOT NULL DEFAULT 0,
+  fiscal_sponsor_id   INTEGER REFERENCES organizations(id),
+  risk_tier           TEXT NOT NULL DEFAULT 'standard',   -- low | standard | elevated
+  financial_health    TEXT,                       -- strong | adequate | watch | concern
+  fh_fiscal_year      INTEGER,
+  fh_total_revenue    REAL,
+  fh_total_expenses   REAL,
+  fh_net_assets       REAL,
+  fh_months_reserve   REAL,
+  fh_program_ratio    REAL,
+  fh_audit_opinion    TEXT,
+  fh_going_concern    INTEGER NOT NULL DEFAULT 0,
+  payment_method      TEXT,                       -- ach | wire | check | daf_grant
+  notes               TEXT,
+  created_at          TEXT NOT NULL,
+  updated_at          TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_org_name ON organizations(legal_name);
+
+CREATE TABLE IF NOT EXISTS contacts (
+  id          INTEGER PRIMARY KEY,
+  org_id      INTEGER NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  title       TEXT,
+  email       TEXT,
+  phone       TEXT,
+  is_primary  INTEGER NOT NULL DEFAULT 0
+);
+
+-- --------------------------------------------------------------------------
+-- Diligence: one row per discrete check, with its own expiry
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS diligence_checks (
+  id              INTEGER PRIMARY KEY,
+  org_id          INTEGER NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  check_type      TEXT NOT NULL,     -- irs_pub78 | irs_auto_revocation | ofac_sdn |
+                                     -- equivalency_determination | financial_review |
+                                     -- fiscal_sponsorship | banking_verification |
+                                     -- w9 | w8ben_e | anti_terrorism_cert | grant_history
+  status          TEXT NOT NULL,     -- passed | failed | pending | not_applicable | waived
+  performed_at    TEXT,
+  performed_by    TEXT,
+  expires_at      TEXT,              -- NULL = does not expire
+  result_summary  TEXT,
+  reference       TEXT,              -- e.g. BMF ruling date, NGOsource ED id, SDN screen id
+  notes           TEXT,
+  document_id     INTEGER,
+  created_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_dil_org ON diligence_checks(org_id, check_type);
+
+-- --------------------------------------------------------------------------
+-- Grants
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS grants (
+  id                   INTEGER PRIMARY KEY,
+  grant_number         TEXT NOT NULL UNIQUE,
+  org_id               INTEGER NOT NULL REFERENCES organizations(id),
+  title                TEXT NOT NULL,
+  program_area         TEXT NOT NULL,
+  grant_type           TEXT NOT NULL,   -- general_operating | project_support | sponsorship |
+                                        -- capacity_building | rapid_response | matching_gift
+  purpose_statement    TEXT,
+  amount               REAL NOT NULL,
+  currency             TEXT NOT NULL DEFAULT 'USD',
+  fx_rate              REAL NOT NULL DEFAULT 1.0,
+  usd_amount           REAL NOT NULL,
+  vehicle              TEXT NOT NULL,   -- direct | daf | fiscal_sponsor | intermediary
+  daf_sponsor_id       INTEGER REFERENCES organizations(id),
+  fiscal_sponsor_id    INTEGER REFERENCES organizations(id),
+  stage                TEXT NOT NULL,   -- intake | diligence | approval | agreement |
+                                        -- active | closeout | closed | declined | withdrawn | on_hold
+  fiscal_year          INTEGER NOT NULL,
+  period_start         TEXT,
+  period_end           TEXT,
+  gl_account           TEXT,
+  cost_center          TEXT,
+  is_multi_year        INTEGER NOT NULL DEFAULT 0,
+  is_restricted        INTEGER NOT NULL DEFAULT 0,
+  requires_er          INTEGER NOT NULL DEFAULT 0,  -- expenditure responsibility
+  requires_ed          INTEGER NOT NULL DEFAULT 0,  -- equivalency determination
+  coi_disclosed        INTEGER NOT NULL DEFAULT 0,
+  coi_description      TEXT,
+  coi_cleared_at       TEXT,
+  coi_cleared_by       TEXT,
+  benefits_received    INTEGER NOT NULL DEFAULT 0,  -- goods/services back to Anthropic
+  benefits_description TEXT,
+  benefits_fmv         REAL NOT NULL DEFAULT 0,     -- fair market value of return benefit
+  publicity_consent    TEXT NOT NULL DEFAULT 'pending', -- granted | withheld | pending
+  public_report_ok     INTEGER NOT NULL DEFAULT 1,  -- may be named in the Public Benefit Report
+  program_officer      TEXT,
+  grants_manager       TEXT,
+  requested_at         TEXT,
+  decision_at          TEXT,
+  declined_reason      TEXT,
+  closed_at            TEXT,
+  closeout_note        TEXT,
+  renewal_of_id        INTEGER REFERENCES grants(id),
+  created_at           TEXT NOT NULL,
+  updated_at           TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_grant_stage ON grants(stage);
+CREATE INDEX IF NOT EXISTS idx_grant_fy ON grants(fiscal_year);
+CREATE INDEX IF NOT EXISTS idx_grant_org ON grants(org_id);
+
+-- --------------------------------------------------------------------------
+-- Conditions — "unmet condition before it becomes a problem"
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS conditions (
+  id             INTEGER PRIMARY KEY,
+  grant_id       INTEGER NOT NULL REFERENCES grants(id) ON DELETE CASCADE,
+  description    TEXT NOT NULL,
+  condition_type TEXT NOT NULL,   -- precedent_to_payment | ongoing | reporting | closeout
+  due_date       TEXT,
+  status         TEXT NOT NULL DEFAULT 'open',  -- open | satisfied | waived
+  satisfied_at   TEXT,
+  satisfied_by   TEXT,
+  evidence_note  TEXT,
+  created_at     TEXT NOT NULL
+);
+
+-- --------------------------------------------------------------------------
+-- Internal review routing: Legal / Finance / Comms / Tax / Conflicts / Exec
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS approvals (
+  id            INTEGER PRIMARY KEY,
+  grant_id      INTEGER NOT NULL REFERENCES grants(id) ON DELETE CASCADE,
+  role          TEXT NOT NULL,   -- legal | finance | communications | tax | conflicts | executive
+  reviewer      TEXT,
+  status        TEXT NOT NULL DEFAULT 'not_started', -- not_started | pending | approved |
+                                                     -- changes_requested | rejected | not_applicable
+  sla_days      INTEGER NOT NULL DEFAULT 5,
+  requested_at  TEXT,
+  responded_at  TEXT,
+  comments      TEXT,
+  required      INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_appr_grant ON approvals(grant_id);
+
+-- --------------------------------------------------------------------------
+-- Agreements and templates
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS agreement_templates (
+  id                   INTEGER PRIMARY KEY,
+  name                 TEXT NOT NULL,
+  code                 TEXT NOT NULL UNIQUE,
+  description          TEXT,
+  applies_to           TEXT,            -- JSON: {vehicle:[], grant_type:[], requires_er:bool}
+  version              TEXT NOT NULL,
+  body                 TEXT NOT NULL,   -- markdown with {{merge_fields}}
+  requires_legal_review INTEGER NOT NULL DEFAULT 0,
+  is_active            INTEGER NOT NULL DEFAULT 1,
+  updated_at           TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS agreements (
+  id                 INTEGER PRIMARY KEY,
+  grant_id           INTEGER NOT NULL REFERENCES grants(id) ON DELETE CASCADE,
+  template_id        INTEGER REFERENCES agreement_templates(id),
+  template_version   TEXT,
+  status             TEXT NOT NULL DEFAULT 'not_started',
+                     -- not_started | drafting | in_legal_review | sent | partially_executed |
+                     -- executed | amended | terminated
+  drafted_at         TEXT,
+  sent_at            TEXT,
+  grantee_signed_at  TEXT,
+  anthropic_signed_at TEXT,
+  effective_date     TEXT,
+  special_terms      TEXT,
+  includes_er_terms  INTEGER NOT NULL DEFAULT 0,
+  body_snapshot      TEXT,              -- rendered text as sent, for the audit file
+  amendment_of_id    INTEGER REFERENCES agreements(id),
+  created_at         TEXT NOT NULL,
+  updated_at         TEXT NOT NULL
+);
+
+-- --------------------------------------------------------------------------
+-- Money out
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS payment_batches (
+  id             INTEGER PRIMARY KEY,
+  batch_number   TEXT NOT NULL UNIQUE,
+  pay_date       TEXT NOT NULL,
+  status         TEXT NOT NULL DEFAULT 'open', -- open | submitted | posted
+  created_at     TEXT NOT NULL,
+  created_by     TEXT,
+  submitted_at   TEXT,
+  finance_ref    TEXT,
+  note           TEXT
+);
+
+CREATE TABLE IF NOT EXISTS payments (
+  id              INTEGER PRIMARY KEY,
+  grant_id        INTEGER NOT NULL REFERENCES grants(id) ON DELETE CASCADE,
+  installment_no  INTEGER NOT NULL,
+  scheduled_date  TEXT NOT NULL,
+  amount          REAL NOT NULL,
+  currency        TEXT NOT NULL DEFAULT 'USD',
+  usd_amount      REAL NOT NULL,
+  status          TEXT NOT NULL DEFAULT 'scheduled',
+                  -- scheduled | pending_conditions | approved | submitted | paid |
+                  -- on_hold | cancelled | returned
+  condition_id    INTEGER REFERENCES conditions(id),
+  condition_text  TEXT,
+  approved_at     TEXT,
+  approved_by     TEXT,
+  batch_id        INTEGER REFERENCES payment_batches(id),
+  submitted_at    TEXT,
+  paid_date       TEXT,
+  method          TEXT,
+  reference       TEXT,            -- check no / wire confirmation / DAF grant id
+  reconciled_at   TEXT,
+  reconciled_by   TEXT,
+  gl_period       TEXT,
+  note            TEXT,
+  created_at      TEXT NOT NULL,
+  updated_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_pay_grant ON payments(grant_id);
+CREATE INDEX IF NOT EXISTS idx_pay_sched ON payments(scheduled_date, status);
+
+-- --------------------------------------------------------------------------
+-- What the grantee owes us back
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS deliverables (
+  id              INTEGER PRIMARY KEY,
+  grant_id        INTEGER NOT NULL REFERENCES grants(id) ON DELETE CASCADE,
+  kind            TEXT NOT NULL,  -- interim_narrative | final_narrative | financial_report |
+                                  -- er_report | metrics | audited_financials | receipt
+  title           TEXT NOT NULL,
+  due_date        TEXT NOT NULL,
+  period_start    TEXT,
+  period_end      TEXT,
+  status          TEXT NOT NULL DEFAULT 'scheduled',
+                  -- scheduled | requested | received | under_review | accepted | returned | waived
+  received_at     TEXT,
+  reviewed_by     TEXT,
+  reviewed_at     TEXT,
+  review_note     TEXT,
+  reminder_sent_at TEXT,
+  created_at      TEXT NOT NULL,
+  updated_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_del_grant ON deliverables(grant_id);
+CREATE INDEX IF NOT EXISTS idx_del_due ON deliverables(due_date, status);
+
+-- Monitoring & evaluation: measures the grantee agreed to report
+CREATE TABLE IF NOT EXISTS metrics (
+  id             INTEGER PRIMARY KEY,
+  grant_id       INTEGER NOT NULL REFERENCES grants(id) ON DELETE CASCADE,
+  deliverable_id INTEGER REFERENCES deliverables(id),
+  name           TEXT NOT NULL,
+  unit           TEXT,
+  target_value   REAL,
+  reported_value REAL,
+  period_label   TEXT,
+  note           TEXT
+);
+
+-- --------------------------------------------------------------------------
+-- Document register (metadata only — files live in the DMS)
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS documents (
+  id              INTEGER PRIMARY KEY,
+  entity_type     TEXT NOT NULL,   -- grant | organization | payment | deliverable | agreement
+  entity_id       INTEGER NOT NULL,
+  grant_id        INTEGER REFERENCES grants(id) ON DELETE CASCADE,
+  doc_type        TEXT NOT NULL,   -- determination_letter | w9 | w8ben_e | signed_agreement |
+                                   -- proposal | budget | report | ed_memo | invoice | board_list | other
+  title           TEXT NOT NULL,
+  filename        TEXT,
+  uploaded_at     TEXT NOT NULL,
+  uploaded_by     TEXT,
+  retention_until TEXT,
+  is_audit_evidence INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_doc_entity ON documents(entity_type, entity_id);
+
+-- --------------------------------------------------------------------------
+-- Budget & forecast
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS budgets (
+  id            INTEGER PRIMARY KEY,
+  fiscal_year   INTEGER NOT NULL,
+  program_area  TEXT NOT NULL,
+  allocation    REAL NOT NULL,
+  note          TEXT,
+  UNIQUE(fiscal_year, program_area)
+);
+
+-- --------------------------------------------------------------------------
+-- Grantee communications log
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS communications (
+  id           INTEGER PRIMARY KEY,
+  grant_id     INTEGER REFERENCES grants(id) ON DELETE CASCADE,
+  org_id       INTEGER REFERENCES organizations(id) ON DELETE CASCADE,
+  direction    TEXT NOT NULL,   -- inbound | outbound
+  channel      TEXT NOT NULL,   -- email | call | meeting | portal
+  subject      TEXT NOT NULL,
+  body         TEXT,
+  occurred_at  TEXT NOT NULL,
+  logged_by    TEXT
+);
+
+-- --------------------------------------------------------------------------
+-- Public benefit beyond grants (API credits, volunteering, pro bono, matching)
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public_benefit_entries (
+  id            INTEGER PRIMARY KEY,
+  fiscal_year   INTEGER NOT NULL,
+  category      TEXT NOT NULL,  -- api_credits | volunteer_hours | pro_bono |
+                                -- in_kind | matching_gifts | discounted_access
+  description   TEXT NOT NULL,
+  owning_team   TEXT,
+  quantity      REAL,
+  unit          TEXT,
+  usd_value     REAL NOT NULL DEFAULT 0,
+  org_id        INTEGER REFERENCES organizations(id),
+  source        TEXT,
+  verified      INTEGER NOT NULL DEFAULT 0,
+  verified_by   TEXT,
+  updated_at    TEXT NOT NULL
+);
+
+-- --------------------------------------------------------------------------
+-- Tasks
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS tasks (
+  id          INTEGER PRIMARY KEY,
+  title       TEXT NOT NULL,
+  grant_id    INTEGER REFERENCES grants(id) ON DELETE CASCADE,
+  org_id      INTEGER REFERENCES organizations(id) ON DELETE CASCADE,
+  due_date    TEXT,
+  assignee    TEXT,
+  priority    TEXT NOT NULL DEFAULT 'normal',  -- high | normal | low
+  status      TEXT NOT NULL DEFAULT 'open',    -- open | done
+  note        TEXT,
+  created_at  TEXT NOT NULL,
+  completed_at TEXT
+);
+
+-- --------------------------------------------------------------------------
+-- Audit trail
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS activity_log (
+  id           INTEGER PRIMARY KEY,
+  at           TEXT NOT NULL,
+  actor        TEXT NOT NULL,
+  entity_type  TEXT NOT NULL,
+  entity_id    INTEGER,
+  grant_id     INTEGER,
+  action       TEXT NOT NULL,
+  summary      TEXT NOT NULL,
+  detail       TEXT            -- JSON of changed fields
+);
+CREATE INDEX IF NOT EXISTS idx_log_grant ON activity_log(grant_id, at);
+CREATE INDEX IF NOT EXISTS idx_log_at ON activity_log(at);
+
+-- Dismissals/acknowledgements of rule findings (with a reason, for the audit file)
+CREATE TABLE IF NOT EXISTS finding_waivers (
+  id          INTEGER PRIMARY KEY,
+  code        TEXT NOT NULL,
+  entity_type TEXT NOT NULL,
+  entity_id   INTEGER NOT NULL,
+  reason      TEXT NOT NULL,
+  waived_by   TEXT NOT NULL,
+  waived_at   TEXT NOT NULL,
+  expires_at  TEXT,
+  UNIQUE(code, entity_type, entity_id)
+);

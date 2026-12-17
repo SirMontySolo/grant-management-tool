@@ -1,0 +1,368 @@
+export type Severity = 'blocker' | 'warning' | 'advisory';
+
+export type Stage =
+  | 'intake'
+  | 'diligence'
+  | 'approval'
+  | 'agreement'
+  | 'active'
+  | 'closeout'
+  | 'closed'
+  | 'declined'
+  | 'withdrawn'
+  | 'on_hold';
+
+export interface Finding {
+  id: string;
+  code: string;
+  severity: Severity;
+  title: string;
+  detail: string;
+  remedy: string;
+  entityType: string;
+  entityId: number;
+  grantId?: number;
+  grantNumber?: string;
+  grantTitle?: string;
+  orgId?: number;
+  orgName?: string;
+  programArea?: string;
+  checkType?: string;
+  role?: string;
+  dueDate?: string;
+  amount?: number;
+  affects: { grantId: number; grantNumber: string; grantTitle: string }[];
+  waived: boolean;
+  waiveReason?: string;
+  waivedBy?: string;
+  waivedAt?: string;
+}
+
+export interface Grant {
+  id: number;
+  grant_number: string;
+  org_id: number;
+  org_name?: string;
+  title: string;
+  program_area: string;
+  grant_type: string;
+  purpose_statement: string | null;
+  amount: number;
+  currency: string;
+  fx_rate: number;
+  usd_amount: number;
+  vehicle: string;
+  daf_sponsor_id: number | null;
+  fiscal_sponsor_id: number | null;
+  stage: Stage;
+  fiscal_year: number;
+  period_start: string | null;
+  period_end: string | null;
+  gl_account: string | null;
+  cost_center: string | null;
+  is_multi_year: number;
+  is_restricted: number;
+  requires_er: number;
+  requires_ed: number;
+  coi_disclosed: number;
+  coi_description: string | null;
+  coi_cleared_at: string | null;
+  coi_cleared_by: string | null;
+  benefits_received: number;
+  benefits_description: string | null;
+  benefits_fmv: number;
+  publicity_consent: 'granted' | 'withheld' | 'pending';
+  public_report_ok: number;
+  program_officer: string | null;
+  grants_manager: string | null;
+  requested_at: string | null;
+  decision_at: string | null;
+  declined_reason: string | null;
+  closed_at: string | null;
+  closeout_note: string | null;
+  country?: string;
+  org_type?: string;
+  city?: string | null;
+  state?: string | null;
+  paid_amount?: number;
+  open_deliverables?: number;
+  next_payment_date?: string | null;
+  findings?: Record<Severity, number>;
+}
+
+export interface Organization {
+  id: number;
+  legal_name: string;
+  dba: string | null;
+  ein: string | null;
+  registration_id: string | null;
+  org_type: string;
+  foundation_status: string | null;
+  website: string | null;
+  mission: string | null;
+  country: string;
+  city: string | null;
+  state: string | null;
+  address: string | null;
+  postal_code: string | null;
+  is_fiscal_sponsor: number;
+  is_daf_sponsor: number;
+  fiscal_sponsor_id: number | null;
+  risk_tier: string;
+  financial_health: string | null;
+  fh_fiscal_year: number | null;
+  fh_total_revenue: number | null;
+  fh_total_expenses: number | null;
+  fh_net_assets: number | null;
+  fh_months_reserve: number | null;
+  fh_program_ratio: number | null;
+  fh_audit_opinion: string | null;
+  fh_going_concern: number;
+  payment_method: string | null;
+  notes: string | null;
+  grant_count?: number;
+  total_committed?: number;
+  total_paid?: number;
+  diligence_status?: string;
+  findings?: { blocker: number; warning: number };
+}
+
+export interface DiligenceCheck {
+  id: number;
+  org_id: number;
+  check_type: string;
+  status: 'passed' | 'failed' | 'pending' | 'not_applicable' | 'waived';
+  performed_at: string | null;
+  performed_by: string | null;
+  expires_at: string | null;
+  result_summary: string | null;
+  reference: string | null;
+  notes: string | null;
+}
+
+export interface Payment {
+  id: number;
+  grant_id: number;
+  installment_no: number;
+  scheduled_date: string;
+  amount: number;
+  currency: string;
+  usd_amount: number;
+  status: string;
+  condition_id: number | null;
+  condition_text: string | null;
+  approved_at: string | null;
+  approved_by: string | null;
+  batch_id: number | null;
+  paid_date: string | null;
+  method: string | null;
+  reference: string | null;
+  reconciled_at: string | null;
+  gl_period: string | null;
+  note: string | null;
+  grant_number?: string;
+  grant_title?: string;
+  org_name?: string;
+  program_area?: string;
+  agreement_status?: string;
+  org_id?: number;
+  org_payment_method?: string | null;
+  country?: string;
+  condition_description?: string;
+  condition_status?: string;
+  banking_day?: boolean;
+  holiday?: string | null;
+  settles_on?: string;
+  days_out?: number;
+  blockers?: { code: string; title: string }[];
+  condition_open?: boolean;
+  releasable?: boolean;
+}
+
+export interface Deliverable {
+  id: number;
+  grant_id: number;
+  kind: string;
+  title: string;
+  due_date: string;
+  period_start: string | null;
+  period_end: string | null;
+  status: string;
+  received_at: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  reminder_sent_at: string | null;
+  grant_number?: string;
+  grant_title?: string;
+  org_name?: string;
+  org_id?: number;
+  program_area?: string;
+  stage?: string;
+  fiscal_year?: number;
+  usd_amount?: number;
+  days_out?: number;
+}
+
+export interface Approval {
+  id: number;
+  grant_id: number;
+  role: string;
+  reviewer: string | null;
+  status: string;
+  sla_days: number;
+  requested_at: string | null;
+  responded_at: string | null;
+  comments: string | null;
+  required: number;
+}
+
+export interface Agreement {
+  id: number;
+  grant_id: number;
+  template_id: number | null;
+  template_version: string | null;
+  status: string;
+  drafted_at: string | null;
+  sent_at: string | null;
+  grantee_signed_at: string | null;
+  anthropic_signed_at: string | null;
+  effective_date: string | null;
+  special_terms: string | null;
+  includes_er_terms: number;
+  body_snapshot: string | null;
+}
+
+export interface Condition {
+  id: number;
+  grant_id: number;
+  description: string;
+  condition_type: string;
+  due_date: string | null;
+  status: string;
+  satisfied_at: string | null;
+  satisfied_by: string | null;
+  evidence_note: string | null;
+}
+
+export interface GrantDoc {
+  id: number;
+  entity_type: string;
+  entity_id: number;
+  grant_id: number | null;
+  doc_type: string;
+  title: string;
+  filename: string | null;
+  uploaded_at: string;
+  uploaded_by: string | null;
+  retention_until: string | null;
+  is_audit_evidence: number;
+}
+
+export interface Metric {
+  id: number;
+  grant_id: number;
+  name: string;
+  unit: string | null;
+  target_value: number | null;
+  reported_value: number | null;
+  period_label: string | null;
+  note: string | null;
+  grant_number?: string;
+  org_name?: string;
+  program_area?: string;
+}
+
+export interface Activity {
+  id: number;
+  at: string;
+  actor: string;
+  entity_type: string;
+  entity_id: number | null;
+  grant_id: number | null;
+  action: string;
+  summary: string;
+  detail: string | null;
+  grant_number?: string;
+}
+
+export interface Communication {
+  id: number;
+  grant_id: number | null;
+  org_id: number | null;
+  direction: string;
+  channel: string;
+  subject: string;
+  body: string | null;
+  occurred_at: string;
+  logged_by: string | null;
+  grant_number?: string;
+  org_name?: string;
+}
+
+export interface Task {
+  id: number;
+  title: string;
+  grant_id: number | null;
+  due_date: string | null;
+  assignee: string | null;
+  priority: string;
+  status: string;
+  note: string | null;
+  grant_number?: string;
+}
+
+export interface Bootstrap {
+  today: string;
+  me: { id: number; name: string; email: string; title: string; department: string };
+  staff: { id: number; name: string; email: string; title: string; department: string }[];
+  organizations: Organization[];
+  programAreas: string[];
+  fiscalYears: number[];
+  templates: {
+    id: number;
+    code: string;
+    name: string;
+    version: string;
+    description: string;
+    requires_legal_review: number;
+  }[];
+  stages: string[];
+}
+
+export interface GrantDetail {
+  grant: Grant;
+  organization: Organization;
+  contact: { id: number; name: string; title: string; email: string; phone: string } | null;
+  sponsor: Organization | null;
+  dafSponsor: Organization | null;
+  payments: Payment[];
+  deliverables: Deliverable[];
+  approvals: Approval[];
+  conditions: Condition[];
+  agreement: Agreement | null;
+  documents: GrantDoc[];
+  metrics: Metric[];
+  communications: Communication[];
+  diligence: DiligenceCheck[];
+  activity: Activity[];
+  findings: Finding[];
+  requiredApprovals: string[];
+  requiredChecks: string[];
+  suggestedTemplate: string;
+}
+
+export interface BudgetLine {
+  id: number;
+  fiscal_year: number;
+  program_area: string;
+  allocation: number;
+  committed: number;
+  pipeline: number;
+  paid: number;
+  scheduled: number;
+  remaining: number;
+  grants: number;
+  utilization: number;
+  note: string | null;
+}

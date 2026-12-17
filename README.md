@@ -1,1 +1,198 @@
-# grant-management-tool
+# Grants
+
+A grants management system for a corporate giving programme: intake, diligence,
+agreement, payment, reporting, closeout — and a rules engine that reads the
+whole portfolio continuously so that the missing document, the wrong payment
+date and the unmet condition surface before they become a problem.
+
+It is built for one person. A grants manager running a corporate programme
+alone needs the system to hold the detail they cannot: which of 113 diligence
+checks has quietly expired, which payment lands on a bank holiday, which grant
+is one signature short of the money going out the door.
+
+![Needs attention](docs/img/compliance.png)
+
+---
+
+## Running it
+
+```bash
+npm install
+npm run dev        # API on :5174, Vite on :5173
+```
+
+Open http://localhost:5173. The database seeds itself on first run.
+
+```bash
+npm run build && npm run preview   # production build served from :5174
+npm run seed                       # reseed from scratch
+npm run typecheck
+```
+
+No native dependencies and no database server: storage is `node:sqlite`, built
+into Node 22, writing to `data/grants.db`. Node &ge;22.5 is the only requirement
+(developed on 22.23).
+
+The seeded date is fixed at 2026-12-17 so that overdue reports stay overdue and
+the demo reads the same tomorrow. Set `GMS_TODAY=YYYY-MM-DD` to move it.
+
+> **All data in this repository is invented.** Every organisation, EIN, person,
+> amount and document is synthetic, written to exercise the rules. The app
+> shows a "Synthetic demo data" marker in the top bar and on every audit pack
+> so that no one mistakes it for a record of real grantmaking.
+
+---
+
+## What it does
+
+### The rules engine
+
+Thirty-three rules run over every grant, payee, payment, approval, condition,
+deliverable and budget line. Each finding carries a severity, the specific
+detail, the remedy, and links to everything it affects.
+
+| Severity | Meaning |
+|---|---|
+| **Blocker** | Stops a stage change or a disbursement until cleared or waived in writing |
+| **Warning** | Will become a blocker if ignored |
+| **Advisory** | Housekeeping, or an opportunity |
+
+They are not a report that someone has to remember to run. Two real state
+transitions are gated by them:
+
+- `POST /grants/:id/stage` returns **409** with the blocker list rather than
+  advancing a grant that is not ready.
+- `POST /payments/:id/approve` returns **409** rather than releasing money
+  against an unexecuted agreement, an unmet condition, stale diligence, or a
+  payee whose banking details were never verified.
+
+Both can be overridden, and the override is the point: it demands a written
+rationale, records who accepted the risk and when, and the finding stays
+visible on the grant marked as accepted. A waiver is a decision with a name on
+it, not a dismissed notification.
+
+The rule groups:
+
+| Group | Catches |
+|---|---|
+| Money before paperwork | Payment before execution, against an open condition, on a weekend or US bank holiday, outside the grant period, out of step with the agreement schedule, unreconciled with Finance |
+| Diligence | Missing, stale or failed checks; expiring equivalency determination; no charitable route to the payee; expenditure-responsibility terms absent; unverified fiscal sponsor |
+| Routing | Approvals outstanding or past SLA, changes requested, uncleared conflict of interest, DAF recommendation carrying a return benefit, unreviewed sponsorship |
+| Deliverables | Overdue, due soon, received but unreviewed, nothing scheduled at all |
+| Documents | No executed agreement on file, no IRS determination letter |
+| Lifecycle | Ready to close, overrunning, stalled in intake, publicity consent outstanding |
+| Budget | Over-committed, or under-committed with the year closing |
+
+One underlying problem produces one finding. A missing W-9 at an organisation
+with three open grants is one piece of work, and the finding lists all three
+grants it holds up.
+
+### Diligence that can go stale
+
+Diligence is stored as individual dated check records, not as flags on the
+organisation. Each type has its own freshness window — IRS Pub. 78 and
+Auto-Revocation at 365 days, OFAC at 365 (180 for international payees),
+financial review at 18 months, banking verification at 24 months — so the
+system can tell the difference between *never run*, *run and passed*, and *ran
+clean fourteen months ago*. An auditor gets who ran what, when, and what came
+back.
+
+Which checks are required follows the **payee**, not the beneficiary. A
+fiscally sponsored project does not need its own W-9; its sponsor does. A
+DAF-routed grant does not need our banking verification, because we are not the
+one paying. A foreign grantee needs a W-8BEN-E, an anti-terrorism certification
+and either an equivalency determination or expenditure responsibility — not a
+Pub. 78 lookup that will never find them.
+
+### Approval routing
+
+Legal and Finance on everything. Tax where the structure needs it: a DAF
+recommendation, expenditure responsibility, an equivalency determination, or a
+sponsorship that needs a qualified-sponsorship-payment analysis. Communications
+where there is something to say publicly: a sponsorship, a return benefit, or a
+grant large enough that we announce it. Conflicts where one is disclosed.
+Executive above $250k.
+
+### Agreements
+
+Seven templates — general operating, project, expenditure responsibility,
+international/ED, fiscal sponsorship, regranting, sponsorship — with merge
+fields filled from the grant record. The system suggests the right one from the
+grant's vehicle, type and the payee's status, and refuses to pretend a field is
+filled: anything unresolved comes back in an `unresolved` list rather than
+silently rendering `{{grant.period_end}}` into a document someone signs.
+
+### The payment run
+
+Everything scheduled through a chosen horizon, split into what can go out and
+what is held, with the reason on each held row. Dates are checked against US
+Federal Reserve bank holidays with Sunday-to-Monday observance, and a payment
+landing on a non-banking day shows where it will actually settle. Selected
+instalments become a batch submitted to Finance.
+
+![The payment run](docs/img/payments.png)
+
+### Reporting out
+
+- **Public benefit** — grants plus everything else the company gives that is
+  not a cheque (credits, volunteering, pro bono, matching), by programme and by
+  place, with reported results pulled straight from accepted grantee reports,
+  and a draft narrative to start from.
+- **Audit pack** — one grant's complete file as a single markdown document:
+  record, payee and diligence, approvals, agreement, conditions, payments,
+  deliverables and results, documents, and the full activity log.
+- **Registers** — grants, payments, deliverables, findings and the audit log as
+  CSV.
+
+Every mutating route writes to an append-only activity log with the actor, the
+entity, and a before/after diff.
+
+---
+
+## Screens
+
+| | |
+|---|---|
+| **Today** | What is on fire, what is on my list, what is coming |
+| **Needs attention** | Every finding, filterable, with Accept risk |
+| **Payments** | The run: held vs releasable, batch to Finance |
+| **Reporting** | Overdue, upcoming, awaiting review; on-time rate |
+| **Grants** | Table or board, filters held in the URL |
+| **Grant** | Lifecycle strip and seven tabs — overview, diligence, review & agreement, payments, reporting, file & activity, findings |
+| **Grantees** | The payee file: diligence, financial health, documents, history |
+| **Budget** | Allocation against commitments and cash out, by programme |
+| **Public benefit** | Source data for the annual report |
+| **Library** | Templates, registers, the complete change log |
+
+![A grant](docs/img/grant-detail.png)
+
+Light and dark, keyboard search on ⌘K, and print styles for the pages that get
+printed.
+
+---
+
+## How it is built
+
+```
+server/
+  schema.sql        20 tables; the design notes are in the header
+  db.js             node:sqlite wrapper
+  lib/rules.js      the rules engine — 33 rules, one evaluator
+  lib/dates.js      bank holidays, banking days, fiscal years
+  lib/templates.js  7 agreement templates and the merge-field renderer
+  lib/places.js     state and country names for reporting
+  lib/audit.js      activity log and diffing
+  routes/           core · money · ops · insight
+src/
+  pages/            one file per screen
+  components/       ui.tsx · charts.tsx · FindingRow.tsx · icons.tsx
+  lib/              api.ts (fetch + revalidation) · format.ts · types.ts
+  styles.css        the whole design system
+```
+
+React 18, TypeScript, Vite, Express 4, `node:sqlite`. Charts are hand-written
+SVG — one hue for magnitude, a validated categorical palette elsewhere, no
+second y-axis, and a legend whenever there is more than one series.
+
+See [`docs/DOMAIN.md`](docs/DOMAIN.md) for the charitable-giving mechanics the
+model is built on, and `server/schema.sql` for the data model itself.
