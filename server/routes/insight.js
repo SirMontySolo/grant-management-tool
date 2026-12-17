@@ -255,6 +255,43 @@ insight.get('/export/:what.csv', (req, res) => {
       { label: 'Entity', key: 'entity_type' }, { label: 'Entity id', key: 'entity_id' },
       { label: 'Action', key: 'action' }, { label: 'Summary', key: 'summary' }, { label: 'Detail', key: 'detail' },
     ]);
+  } else if (what === 'applications') {
+    const rows = all(`SELECT a.*,
+        (SELECT COUNT(*) FROM outreach_drafts d WHERE d.application_id = a.id AND d.status = 'approved') letters_sent,
+        (SELECT COUNT(*) FROM outreach_drafts d WHERE d.application_id = a.id AND d.status = 'draft') letters_waiting
+      FROM applications a ${fy ? 'WHERE a.fiscal_year = ?' : ''} ORDER BY a.submitted_at`, ...(fy ? [fy] : []));
+    body = csv(rows, [
+      { label: 'Reference', key: 'ref' }, { label: 'Received', get: (r) => r.submitted_at.slice(0, 10) },
+      { label: 'Applicant', key: 'org_name' }, { label: 'Stated type', key: 'stated_org_type' },
+      { label: 'Stated EIN', key: 'stated_ein' }, { label: 'Fiscal sponsor', key: 'fiscal_sponsor_name' },
+      { label: 'Country', key: 'country' }, { label: 'State', key: 'state' }, { label: 'City', key: 'city' },
+      { label: 'Project', key: 'project_title' }, { label: 'Programme', key: 'program_area' },
+      { label: 'Asked', key: 'amount_requested' }, { label: 'Currency', key: 'currency' },
+      { label: 'Months', key: 'period_months' }, { label: 'Round', key: 'round' },
+      { label: 'Round changed', get: (r) => (r.round_changed_at ?? '').slice(0, 10) },
+      { label: 'Decline reason', key: 'decline_reason' },
+      { label: 'Letters sent', key: 'letters_sent' }, { label: 'Letters waiting', key: 'letters_waiting' },
+      { label: 'Became grant', get: (r) => (r.grant_id ? 'Yes' : 'No') },
+      /* Everything the applicant told us is unverified until diligence runs,
+         and a register that does not say so invites somebody to treat a
+         self-reported EIN as a checked one. */
+      { label: 'Verified', get: () => 'No — self-reported until diligence runs' },
+    ]);
+  } else if (what === 'employee-giving') {
+    const rows = all(`SELECT * FROM employee_gifts ${fy ? 'WHERE fiscal_year = ?' : ''} ORDER BY occurred_at`, ...(fy ? [fy] : []));
+    body = csv(rows, [
+      { label: 'Reference', key: 'ref' }, { label: 'Employee', key: 'staff_name' },
+      { label: 'Fiscal year', key: 'fiscal_year' }, { label: 'Kind', key: 'kind' },
+      { label: 'Organisation', key: 'org_name' }, { label: 'EIN', key: 'org_ein' },
+      { label: 'Organisation type', key: 'org_kind' },
+      { label: 'Given', key: 'amount_usd' }, { label: 'Hours', key: 'hours' },
+      { label: 'Benefit received', key: 'benefit_received' }, { label: 'Occurred', key: 'occurred_at' },
+      { label: 'Receipt', key: 'receipt_ref' },
+      { label: 'Match status', key: 'match_status' }, { label: 'Matched', key: 'match_amount_usd' },
+      { label: 'Decided', get: (r) => (r.match_decided_at ?? '').slice(0, 10) },
+      { label: 'Decided by', key: 'match_decided_by' }, { label: 'Basis or reason', key: 'match_note' },
+      { label: 'Paid', get: (r) => (r.paid_at ?? '').slice(0, 10) },
+    ]);
   } else {
     return res.status(404).json({ error: 'unknown export' });
   }

@@ -27,11 +27,16 @@ import { agentByKey, playbookFor, countLabel } from './agents.js';
    Kept in step with the runner's own list by the test at the bottom. */
 export const PROTECTED_TABLES = ['payments', 'grants', 'diligence_checks', 'agreements', 'employee_gifts'];
 
+/* "a, b, c and d" — an Oxford-comma-free list, because these sentences are
+   read aloud in the agent's own voice. */
+const listOf = (xs) =>
+  (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
 const TABLE_NAMES = {
   payments: 'the payment schedule',
   grants: 'the grant record',
   diligence_checks: 'the diligence file',
-  agreements: 'agreements',
+  agreements: 'the agreements',
   employee_gifts: 'matched employee giving',
   outreach_drafts: 'drafted letters to applicants',
   communications: 'the contact log',
@@ -248,7 +253,11 @@ const ANSWERS = {
       return {
         body: 'Three things hold whatever you set on the task:',
         bullets: [
-          bullet('I never write to the payment schedule, the grant record, the diligence file or an agreement without you. On automatic autonomy I can still only reach internal notes and reminders.', 'guard'),
+          /* Read from the list rather than written out, so this sentence
+             cannot quietly fall behind what is actually protected — which is
+             the failure mode that matters here: telling somebody a table is
+             guarded when it is not. */
+          bullet(`I never write to ${listOf(PROTECTED_TABLES.map((t) => TABLE_NAMES[t] ?? t))} without you. On automatic autonomy I can still only reach internal notes and reminders.`, 'guard'),
           bullet('Everything I prepare is inert until you approve it. Declining one costs nothing, and takes a written reason so the next person knows why.', 'guard'),
           bullet('When I record something on approval, it is stamped with your name and the time you approved it — not mine, and not when I drafted it. The diligence file says a person looked, because a person did.', 'guard'),
         ],

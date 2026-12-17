@@ -5,6 +5,18 @@ done and what is next. Newest first.
 
 ## Done
 
+### Two more registers, and the briefing's guard sentence
+- `/export/applications.csv` and `/export/employee-giving.csv`, listed in the
+  Library. The inbound register carries a **Verified** column that reads
+  *"No — self-reported until diligence runs"* on every row.
+- The briefing's "what won't you touch" answer was a hand-written list of four
+  tables and had already fallen a table behind. It now reads from
+  `PROTECTED_TABLES`, so it cannot drift — the failure mode being telling
+  somebody a table is guarded when it is not.
+- Confirmed the briefing dry run still writes nothing on the two new agents:
+  pending gifts, drafts, tasks, gifts and application events all identical
+  before and after briefing both.
+
 ### An eighth agent: applicant replies
 Silence, found and answered. Two cases, and a third that is the interesting
 one.

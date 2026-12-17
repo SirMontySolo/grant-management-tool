@@ -347,8 +347,11 @@ it is not affiliated with, endorsed by, or operated by Anthropic.
 - **Audit pack** — one grant's complete file as a single markdown document:
   record, payee and diligence, approvals, agreement, conditions, payments,
   deliverables and results, documents, and the full activity log.
-- **Registers** — grants, payments, deliverables, findings and the audit log as
-  CSV.
+- **Registers** — grants, payments, deliverables, inbound applications, matched
+  employee giving, findings and the audit log as CSV. The inbound register is
+  marked unverified on every row, because nothing an applicant tells us is
+  checked until diligence runs and a register that does not say so invites
+  somebody to read a self-reported EIN as a confirmed one.
 
 Every mutating route writes to an append-only activity log with the actor, the
 entity, and a before/after diff.

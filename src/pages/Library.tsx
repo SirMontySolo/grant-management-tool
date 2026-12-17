@@ -23,6 +23,8 @@ const EXPORTS = [
   ['grants', 'Grants register', 'Every grant with amounts, stage, period, coding and charitable route.'],
   ['payments', 'Disbursement register', 'Every instalment with status, reference, GL period and reconciliation state. This is the file Finance wants.'],
   ['deliverables', 'Reporting register', 'Every deliverable with due date, receipt date and who reviewed it.'],
+  ['applications', 'Inbound register', 'Every application that came through the public form, with what the applicant told us, where it got to, and how many letters actually went out. Marked unverified throughout, because none of it is checked until diligence runs.'],
+  ['employee-giving', 'Matched giving register', 'Every employee gift and volunteering claim, what the company matched, who decided it and on what basis — the file that supports the matching-gifts line in the annual report.'],
   ['findings', 'Open findings', 'The compliance queue, including accepted risks and their written rationale.'],
   ['audit-log', 'Full audit log', 'Every change made in the system, with actor and timestamp.'],
 ];
