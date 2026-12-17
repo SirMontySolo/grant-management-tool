@@ -482,3 +482,38 @@ export interface NotificationSettings {
   quiet_from?: string | null;
   quiet_to?: string | null;
 }
+
+/* ------------------------------------------------- talking to an agent first */
+
+export type BriefTone = 'ask' | 'guard' | 'quiet' | 'urgent';
+
+export interface BriefBullet {
+  text: string;
+  tone?: BriefTone | null;
+}
+
+export interface BriefAction {
+  kind: 'select' | 'note';
+  label: string;
+  ids?: number[];
+  text?: string;
+}
+
+export interface BriefAnswer {
+  body: string;
+  bullets?: BriefBullet[];
+  detail?: string;
+  actions?: BriefAction[];
+}
+
+export interface BriefReply {
+  intent: string | null;
+  answer: BriefAnswer;
+  chips: { id: string; label: string }[];
+}
+
+/** One turn of the pre-run conversation, kept so it can be filed on the task. */
+export interface BriefTurn extends BriefAnswer {
+  role: 'human' | 'agent';
+  onIds?: number[];
+}

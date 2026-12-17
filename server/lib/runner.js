@@ -18,7 +18,7 @@ import { todayISO } from './dates.js';
 
 /* Tables an agent may never write without a human decision, whatever its
    autonomy setting: money, lifecycle, the compliance record, the paper. */
-const PROTECTED = new Set(['payments', 'grants', 'diligence_checks', 'agreements']);
+export const PROTECTED = new Set(['payments', 'grants', 'diligence_checks', 'agreements']);
 
 /* Tables an agent may touch at all. Anything else is rejected outright rather
    than trusted, so a bad playbook cannot reach the audit log or the schema. */
@@ -380,7 +380,24 @@ export function createTask(o) {
     email_to: o.notify?.emailTo ?? null,
     sms_to: o.notify?.smsTo ?? null,
   });
-  return one('SELECT * FROM agent_tasks WHERE id = ?', Number(r.lastInsertRowid));
+  const id = Number(r.lastInsertRowid);
+
+  // A conversation held before the run is part of the record of it: what was
+  // asked, what the agent said it would do, and on what selection. It goes in
+  // ahead of the plan, so whoever reviews the task later sees the terms it was
+  // started on rather than having to take them on trust.
+  for (const m of (o.briefing ?? []).slice(0, 40)) {
+    const body = String(m?.body ?? '').trim();
+    if (!body) continue;
+    addEvent(id, {
+      kind: 'message',
+      role: m.role === 'human' ? 'human' : 'agent',
+      body: body.slice(0, 2000),
+      detail: m.detail ? String(m.detail).slice(0, 2000) : 'Said before the run started.',
+    });
+  }
+
+  return one('SELECT * FROM agent_tasks WHERE id = ?', id);
 }
 
 /* ------------------------------------------------------------------ loop --- */

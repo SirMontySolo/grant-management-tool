@@ -154,6 +154,12 @@ than a black box:
 - **Create** a task from scratch — pick the agent, tick the scope (what the
   agent says is outstanding is pre-ticked, urgent ones flagged), set autonomy,
   schedule and notifications.
+- **Talk to it before running it** — the new-task screen opens a conversation
+  beside the scope list. Ask what it would do, what it would change, why it
+  picked these, what it would have to ask about, what it will not touch, how
+  long it would take by hand. An answer can act on the task you are about to
+  create: narrow the selection to the urgent ones, drop the items that would
+  come back with nothing, keep a remark as a note for whoever reviews it.
 - **Create from a selection** — tick several tasks and build a follow-up whose
   scope is their union, re-tested against the portfolio as it stands now, so
   the follow-up covers what is still wrong rather than repeating settled work.
@@ -178,7 +184,18 @@ a grantee with no EIN, will not write `passed` over a prior `failed`, and will
 not assert an equivalency determination that is still pending — each becomes a
 question, one per grantee, and the rest of the run carries on.
 
+The briefing is answered the only way it can be answered honestly: by
+**dry-running the same playbook that would do the work**, inside a transaction
+that is rolled back. The figures quoted before the run are the run's own
+figures, not a second description of it that could drift. Nothing is written —
+the only thing a briefing leaves behind is the conversation itself, filed onto
+the created task ahead of the plan, so whoever reviews the task later can see
+the terms it was started on. An unmatched question gets *"I do not understand
+that one"* rather than a confident guess.
+
 ![Agent tasks](docs/img/agent-tasks.png)
+
+![Talking to an agent before running it](docs/img/agent-brief.png)
 
 ![Changes waiting on a decision](docs/img/agent-task-changes.png)
 
@@ -235,10 +252,11 @@ server/
   lib/audit.js      activity log and diffing
   lib/agents.js     the six agent playbooks — suggest / plan / execute
   lib/runner.js     the task loop, autonomy guards, proposal application
+  lib/briefing.js   the pre-run briefing — a dry run, rolled back
   routes/           core · money · ops · insight · agents
 src/
   pages/            one file per screen
-  components/       ui.tsx · charts.tsx · FindingRow.tsx · icons.tsx
+  components/       ui.tsx · charts.tsx · FindingRow.tsx · BriefChat.tsx · icons.tsx
   lib/              api.ts (fetch + revalidation) · format.ts · types.ts
   styles.css        the whole design system
 ```

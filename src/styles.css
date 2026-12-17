@@ -919,6 +919,82 @@ table.t td.when, table.t th.when { white-space: nowrap; }
 .choice-main { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
 .choice-main .t-sub { line-height: 1.45; }
 
+
+/* ------------------------------------------ talking to an agent beforehand */
+
+/* The conversation and the list it is about, side by side: an answer that
+   narrows the selection changes it where the person can see it happen. */
+.brief-split {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px; align-items: start;
+}
+@media (max-width: 860px) { .brief-split { grid-template-columns: minmax(0, 1fr); } }
+.brief-split > .brief, .brief-split > .pick-card { min-width: 0; }
+.brief-split .pick-list { max-height: 328px; }
+
+.brief {
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface-2); overflow: hidden;
+}
+.brief-head {
+  display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap;
+  padding: 10px 12px; border-bottom: 1px solid var(--border);
+  background: var(--surface); font-size: 12.5px;
+}
+.brief-head .t-sub { flex: 1; min-width: 180px; }
+
+.brief-thread {
+  max-height: 232px; overflow-y: auto;
+  padding: 12px; display: flex; flex-direction: column; gap: 11px;
+}
+.brief-turn { display: flex; flex-direction: column; gap: 3px; max-width: 94%; }
+.brief-turn.human { align-self: flex-end; align-items: flex-end; }
+.brief-who { font-size: 10.5px; color: var(--ink-3); letter-spacing: 0.02em; }
+.brief-bubble {
+  padding: 9px 11px; border-radius: var(--radius-sm);
+  background: var(--surface); border: 1px solid var(--border);
+  font-size: 12.5px; line-height: 1.55; color: var(--ink-2);
+}
+.brief-bubble p { margin: 0; }
+.brief-turn.human .brief-bubble {
+  background: var(--accent-wash); border-color: var(--accent-border); color: var(--accent-ink);
+}
+.brief-bubble.thinking { color: var(--ink-3); font-style: italic; }
+
+.brief-points { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.brief-points li {
+  display: flex; gap: 7px; align-items: flex-start;
+  font-size: 12px; line-height: 1.5; color: var(--ink-2);
+}
+.brief-points li svg { flex: none; margin-top: 2px; color: var(--ink-3); }
+.brief-points li.ask { color: var(--ink); }
+.brief-points li.ask svg { color: var(--crit); }
+.brief-points li.urgent svg { color: var(--crit); }
+.brief-points li.guard svg { color: var(--accent); }
+.brief-points li.quiet { color: var(--ink-3); }
+.brief-points li.quiet svg { color: var(--good); }
+.brief-dash { color: var(--ink-3); flex: none; }
+
+.brief-stale {
+  padding: 7px 12px; font-size: 11.5px; color: var(--warn-ink);
+  background: var(--warn-wash); border-top: 1px solid var(--warn-border);
+}
+
+.brief-chips {
+  display: flex; gap: 6px; flex-wrap: wrap;
+  padding: 10px 12px 0;
+}
+.brief-chip {
+  padding: 4px 10px; border-radius: 20px; cursor: pointer;
+  border: 1px solid var(--border-strong); background: var(--surface);
+  color: var(--ink-2); font-size: 11.5px;
+}
+.brief-chip:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-wash); }
+.brief-chip:disabled { opacity: 0.5; cursor: default; }
+
+.brief-compose { display: flex; gap: 7px; padding: 10px 12px 12px; }
+.brief-compose .ctl { flex: 1; }
+
 @media print {
   .sidebar, .topbar, .page-actions, .btn { display: none !important; }
   .app { grid-template-columns: 1fr; }

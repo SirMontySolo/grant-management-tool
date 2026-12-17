@@ -3,8 +3,13 @@ import { all, one, insert, update, run, now } from '../db.js';
 import { log, actorOf } from '../lib/audit.js';
 import { AGENTS, agentByKey, playbookFor, countLabel } from '../lib/agents.js';
 import {
-  createTask, startTask, tickOnce, decideProposal, answerQuestion, notify,
+  createTask, startTask, tickOnce, decideProposal, answerQuestion, notify, PROTECTED,
 } from '../lib/runner.js';
+import { brief, assertProtectedInStep } from '../lib/briefing.js';
+
+// A mismatch here would have the briefing promising a guard the runner does
+// not apply, so it is worth refusing to start over.
+assertProtectedInStep(PROTECTED);
 
 export const agentsRouter = Router();
 
@@ -49,6 +54,15 @@ agentsRouter.get('/agents/:key/scope', (req, res) => {
   const book = playbookFor(req.params.key);
   if (!book) return res.status(404).json({ error: 'unknown agent' });
   res.json({ agent: agentByKey(req.params.key), options: book.suggest?.() ?? [] });
+});
+
+/* Talk to an agent before running it. Every answer is computed by dry-running
+   the same playbook that would do the work, inside a transaction that is rolled
+   back, so the briefing cannot promise something the run will not do. */
+agentsRouter.post('/agents/:key/brief', (req, res) => {
+  const r = brief(req.params.key, req.body?.scope_ids ?? [], req.body?.question ?? null);
+  if (r.error) return res.status(404).json(r);
+  res.json(r);
 });
 
 /* ----------------------------------------------------------------- tasks --- */
@@ -130,6 +144,7 @@ agentsRouter.post('/agent-tasks', (req, res) => {
     parentTaskId: b.parent_task_id ?? null,
     createdBy: actor,
     notify: b.notify,
+    briefing: b.briefing,
   });
   log({
     actor, entityType: 'agent_task', entityId: task.id, action: 'agent_task_created',
@@ -187,6 +202,7 @@ agentsRouter.post('/agent-tasks/derive', (req, res) => {
     origin: 'selection',
     parentTaskId: source.length === 1 ? source[0].id : null,
     createdBy: actor,
+    briefing: req.body?.briefing,
     notify: req.body?.notify ?? {
       slack: source[0].notify_slack, email: source[0].notify_email, sms: source[0].notify_sms,
       on: source[0].notify_on, slackChannel: source[0].slack_channel, emailTo: source[0].email_to, smsTo: source[0].sms_to,

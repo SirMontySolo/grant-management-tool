@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { api, useQuery } from '../lib/api';
 import { countOf, date, dateTime, titleCase } from '../lib/format';
 import type {
-  Agent, AgentNotification, AgentTask, NotificationSettings, ScopeOption, TaskDetail, TaskEvent, TaskStatus,
+  Agent, AgentNotification, AgentTask, BriefTurn, NotificationSettings, ScopeOption,
+  TaskDetail, TaskEvent, TaskStatus,
 } from '../lib/types';
 import type { Tone } from '../components/ui';
 import {
@@ -12,6 +13,7 @@ import {
 import {
   IconAlert, IconCheck, IconClock, IconClose, IconMail, IconPlus, IconShield,
 } from '../components/icons';
+import { BriefChat } from '../components/BriefChat';
 
 /* ---------------------------------------------------------------------------
    Agent tasks.
@@ -792,11 +794,35 @@ function NewTask({ from, onClose, onDone }: { from?: AgentTask[]; onClose: () =>
   const [keepAll, setKeepAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [brief, setBrief] = useState<BriefTurn[]>([]);
+  // Which agent the selection below has been settled for. The briefing must
+  // not open before this, or it would read the portfolio with nothing ticked
+  // and tell the person there is nothing to talk about.
+  const [primed, setPrimed] = useState<string | null>(null);
 
   const agent = agents?.find((a) => a.key === agentKey);
   const mixed = (from ?? []).filter((t) => t.agent_key !== agentKey);
-  const { data: scope } = useQuery<{ options: ScopeOption[] }>(agentKey ? `/agents/${agentKey}/scope` : null);
+  const { data: scope } = useQuery<{ agent: Agent; options: ScopeOption[] }>(agentKey ? `/agents/${agentKey}/scope` : null);
+  // useQuery keeps the previous agent's options while the next load is in
+  // flight, so wait for the response that actually belongs to this agent
+  // before letting it brief anyone on a selection that is not theirs.
+  const scopeReady = !!agentKey && scope?.agent?.key === agentKey;
   const options = useMemo(() => scope?.options ?? [], [scope]);
+
+  // The scope a derived task would actually get. The server works this out the
+  // same way — carried across, then tested against the portfolio as it stands —
+  // so mirroring it here lets the agent brief on the real set, and lets the
+  // count be shown before anyone presses the button.
+  const derivedScope = useMemo(() => {
+    if (!derived || !agentKey) return [];
+    const carried = [...new Set((from ?? [])
+      .filter((t) => t.agent_key === agentKey)
+      .flatMap((t) => t.scope_ids))];
+    const outstanding = new Set(options.map((o) => o.id));
+    let out = keepAll ? carried : carried.filter((id) => outstanding.has(id));
+    if (includeSuggested) out = [...new Set([...out, ...outstanding])];
+    return out;
+  }, [derived, agentKey, from, options, keepAll, includeSuggested]);
 
   // Pre-tick what the agent says is outstanding, plus whatever was carried in
   // from the tasks this one is being built from.
@@ -807,6 +833,7 @@ function NewTask({ from, onClose, onDone }: { from?: AgentTask[]; onClose: () =>
     setPicked(auto.length ? auto : options.map((o) => o.id));
     setTitle(derived ? `${agent.name} — follow-up` : agent.name);
     setAutonomy(agent.default_autonomy);
+    setPrimed(agentKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agentKey, scope]);
 
@@ -818,6 +845,8 @@ function NewTask({ from, onClose, onDone }: { from?: AgentTask[]; onClose: () =>
       slack: notify.slack, email: notify.email, sms: notify.sms,
       on: 'needs_input,needs_review,finished',
     };
+    // What was agreed before the run belongs on the run.
+    const briefing = brief.map((t) => ({ role: t.role, body: t.body }));
     try {
       const made = derived
         ? await api.post<AgentTask>('/agent-tasks/derive', {
@@ -830,6 +859,7 @@ function NewTask({ from, onClose, onDone }: { from?: AgentTask[]; onClose: () =>
           include_suggested: includeSuggested,
           keep_all: keepAll,
           notify: notifyPayload,
+          briefing,
         })
         : await api.post<AgentTask>('/agent-tasks', {
           agent_key: agentKey,
@@ -839,6 +869,7 @@ function NewTask({ from, onClose, onDone }: { from?: AgentTask[]; onClose: () =>
           schedule: schedule || null,
           scope_ids: picked,
           notify: notifyPayload,
+          briefing,
         });
       onDone(made.id);
     } catch (e) {
@@ -861,7 +892,9 @@ function NewTask({ from, onClose, onDone }: { from?: AgentTask[]; onClose: () =>
         <>
           <Btn onClick={onClose}>Cancel</Btn>
           <Btn variant="primary" disabled={!agentKey || busy || (!derived && !picked.length)} onClick={create}>
-            {busy ? 'Starting…' : derived ? 'Create and run' : `Run on ${countOf(picked.length, agent?.scope_noun ?? 'items')}`}
+            {busy
+              ? 'Starting…'
+              : `Run on ${countOf(derived ? derivedScope.length : picked.length, agent?.scope_noun ?? 'items')}`}
           </Btn>
         </>
       }
@@ -875,7 +908,7 @@ function NewTask({ from, onClose, onDone }: { from?: AgentTask[]; onClose: () =>
               key={a.key}
               type="button"
               className={`agent-card${agentKey === a.key ? ' on' : ''}`}
-              onClick={() => setAgentKey(a.key)}
+              onClick={() => { setPrimed(null); setAgentKey(a.key); }}
             >
               <span className="agent-card-head">
                 <strong>{a.name}</strong>
@@ -890,8 +923,22 @@ function NewTask({ from, onClose, onDone }: { from?: AgentTask[]; onClose: () =>
           ))}
         </div>
 
-        {agent && !derived && (
+        {agent && (
+        <div className="brief-split">
+        {scopeReady && primed === agent.key && (
+          <BriefChat
+            key={agent.key}
+            agent={agent}
+            ids={derived ? derivedScope : picked}
+            onSelect={setPicked}
+            onNote={(text) => setInstruction((v) => (v ? `${v}\n${text}` : text))}
+            onThread={setBrief}
+          />
+        )}
+
+        {!derived && (
           <Card
+            className="pick-card"
             title="What should it look at?"
             sub={`${picked.length} of ${countOf(options.length, agent.scope_noun)} selected · urgent ones are pre-ticked`}
             actions={
@@ -926,8 +973,14 @@ function NewTask({ from, onClose, onDone }: { from?: AgentTask[]; onClose: () =>
           </Card>
         )}
 
-        {agent && derived && (
-          <Card title="Scope" sub={`Carried from ${from!.map((t) => t.task_number).join(', ')}`}>
+        {derived && (
+          <Card
+            className="pick-card"
+            title="Scope"
+            sub={derivedScope.length
+              ? `${countOf(derivedScope.length, agent.scope_noun)} would carry across`
+              : 'Nothing from those tasks is still outstanding'}
+          >
             <div className="stack" style={{ gap: 8, alignItems: 'flex-start' }}>
               {mixed.length > 0 && (
                 <Callout tone="warn">
@@ -946,6 +999,8 @@ function NewTask({ from, onClose, onDone }: { from?: AgentTask[]; onClose: () =>
               </label>
             </div>
           </Card>
+        )}
+        </div>
         )}
 
         {agent && (

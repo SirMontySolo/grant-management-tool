@@ -263,6 +263,16 @@ equivalency determination still pending (it cannot be asserted as current).
 Each becomes a question against that grantee, the rest of the run continues,
 and the task lands in *needs input* with the question attached.
 
+The third rule follows from the first two. If an agent may not assert a fact
+about a grantee, it may not assert a fact about itself either — and "here is
+what I would do if you ran me" is a claim of exactly that kind. So the
+pre-run briefing does not describe the run; it *performs* it, against the live
+portfolio, inside a transaction that is rolled back, and reports what came
+back. The proposals quoted beforehand are the proposals, the questions are the
+questions, and a count that would be wrong at run time is wrong in the briefing
+too, where it can still be argued with. The conversation is then filed onto the
+task, because what a run was authorised on is part of the record of it.
+
 ---
 
 ## A note on the vocabulary
