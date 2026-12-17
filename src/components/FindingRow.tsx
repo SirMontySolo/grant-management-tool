@@ -20,6 +20,16 @@ export function FindingRow({ f, compact }: { f: Finding; compact?: boolean }) {
       ? `/grantees/${f.entityId}`
       : f.entityType === 'budget'
       ? '/budget'
+      : f.entityType === 'application'
+      /* round=all because the application this is about has usually been
+         decided, and the queue defaults to the open rounds. */
+      ? `/inbound?round=all&app=${f.entityId}`
+      : f.entityType === 'inbound'
+      ? '/inbound'
+      : f.entityType === 'employee_gift' || f.entityType === 'employee_giving'
+      ? '/giving'
+      : f.entityType === 'public_benefit'
+      ? '/public-benefit'
       : null;
 
   return (

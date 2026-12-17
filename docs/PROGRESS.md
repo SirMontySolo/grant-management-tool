@@ -5,6 +5,24 @@ done and what is next. Newest first.
 
 ## Done
 
+### Inbound rules, and findings that link somewhere
+Three rules in the engine (now 40), all of them about silence.
+
+- `APPLICATION_STALE` and `OUTREACH_DRAFT_HELD` are aggregated — one visit to
+  one queue. `DECISION_NOT_COMMUNICATED` is a **blocker, per application**:
+  decided, recorded, and the applicant never told. On our side it looks
+  finished; on theirs nothing has happened since the acknowledgement.
+- Seeded `APP-2026-0011` (Fernwood Reentry Project) for it: declined 36 days
+  ago with the letter written and never approved. Nothing on the inbound
+  screen is red about it.
+- `FindingRow` now resolves targets for `application`, `inbound`,
+  `employee_gift` / `employee_giving` and `public_benefit`. `/inbound` takes
+  `?app=<id>&round=all` and opens that drawer, with the round widened so a
+  decided application is actually in the list.
+- Fixed: the drawer offered *Missing — Draft the ask* on a declined
+  application. Writing to an organisation we turned down five weeks ago to ask
+  for its website is the email this screen exists to prevent.
+
 ### Employee giving — `/giving`
 What staff give themselves, and what the company matches. Two tabs on one
 screen: *My giving* for anyone, *The programme* for whoever runs it.

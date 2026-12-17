@@ -83,6 +83,7 @@ The rule groups:
 | Lifecycle | Ready to close, overrunning, stalled in intake, publicity consent outstanding |
 | Budget | Over-committed, or under-committed with the year closing |
 | Employee giving | Match requests left undecided, approved matches never paid, a match queued to an organisation our own screening failed, matched giving that does not reconcile with the public benefit report |
+| Inbound | An applicant left waiting three weeks, a drafted letter held unapproved for a week, and — the one that matters — a decision made, recorded, and never communicated |
 
 One underlying problem produces one finding. A missing W-9 at an organisation
 with three open grants is one piece of work, and the finding lists all three
@@ -385,7 +386,7 @@ printed.
 server/
   schema.sql        31 tables; the design notes are in the header
   db.js             node:sqlite wrapper
-  lib/rules.js      the rules engine — 37 rules, one evaluator
+  lib/rules.js      the rules engine — 40 rules, one evaluator
   lib/dates.js      bank holidays, banking days, fiscal years
   lib/templates.js  7 agreement templates and the merge-field renderer
   lib/places.js     state and country names for reporting

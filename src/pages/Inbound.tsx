@@ -9,6 +9,7 @@
    -------------------------------------------------------------------------- */
 
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, api } from '../lib/api';
 import { date, dateTime, num, place, usd, usdShort } from '../lib/format';
 import {
@@ -238,10 +239,14 @@ function AppPanel({ id, onClose }: { id: number; onClose: () => void }) {
             </div>
           </Card>
 
-          {/* Not shown when the applicant cannot be funded at all. Writing to a
-              company to ask for its charity registration number is precisely
+          {/* Not shown when the applicant cannot be funded at all, and not
+              once the application has been decided. Writing to a company to
+              ask for its charity registration number — or to an organisation
+              we declined five weeks ago to ask for its website — is precisely
               the wrong-footed email this screen exists to prevent. */}
-          {s.gaps.length > 0 && !s.gates.some((g) => g.code === 'INELIGIBLE_ENTITY') && (
+          {s.gaps.length > 0
+            && !s.gates.some((g) => g.code === 'INELIGIBLE_ENTITY')
+            && !['declined', 'withdrawn', 'invited'].includes(a.round) && (
             <Card title={`Missing: ${s.gaps.length}`} sub="What we would have to go back and ask for.">
               <ul className="gap-list">
                 {s.gaps.map((g) => <li key={g.key}>{g.ask}</li>)}
@@ -380,8 +385,13 @@ function AppPanel({ id, onClose }: { id: number; onClose: () => void }) {
 /* --------------------------------------------------------------- the page */
 
 export default function Inbound() {
-  const [round, setRound] = useState<string>('open');
-  const [open, setOpen] = useState<number | null>(null);
+  /* A finding on Needs attention links straight to the application it is
+     about: ?app=<id> opens that drawer, and ?round=all widens the filter so
+     a decided application is actually in the list when it does. */
+  const [params, setParams] = useSearchParams();
+  const [round, setRound] = useState<string>(params.get('round') ?? 'open');
+  const [open, setOpen] = useState<number | null>(
+    params.get('app') ? Number(params.get('app')) : null);
   const { data } = useQuery<InboundQueue>(`/applications${round === 'all' ? '' : `?round=${round}`}`);
 
   const rows = data?.applications ?? [];
@@ -392,6 +402,13 @@ export default function Inbound() {
 
   if (!data) return <Loading rows={6} />;
   const t = data.totals;
+
+  const pick = (id: number | null) => {
+    setOpen(id);
+    const next = new URLSearchParams(params);
+    if (id) next.set('app', String(id)); else next.delete('app');
+    setParams(next, { replace: true });
+  };
 
   return (
     <div className="stack" style={{ gap: 14 }}>
@@ -456,7 +473,7 @@ export default function Inbound() {
           </thead>
           <tbody>
             {sorted.map((a) => (
-              <tr key={a.id} className="clickable" onClick={() => setOpen(a.id)}>
+              <tr key={a.id} className="clickable" onClick={() => pick(a.id)}>
                 <td>
                   <div className="cell-strong">{a.org_name}</div>
                   <div className="cell-sub">{a.ref} · {a.project_title}</div>
@@ -489,7 +506,7 @@ export default function Inbound() {
         </table>
       )}
 
-      {open != null && <AppPanel id={open} onClose={() => setOpen(null)} />}
+      {open != null && <AppPanel id={open} onClose={() => pick(null)} />}
     </div>
   );
 }

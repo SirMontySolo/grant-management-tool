@@ -96,6 +96,8 @@ function loadPortfolio() {
   const budgets = all('SELECT * FROM budgets');
   const waivers = all('SELECT * FROM finding_waivers');
   const gifts = all('SELECT * FROM employee_gifts');
+  const applications = all('SELECT * FROM applications');
+  const drafts = all('SELECT * FROM outreach_drafts');
   const pbEntries = all('SELECT * FROM public_benefit_entries');
 
   const byId = (rows) => new Map(rows.map((r) => [r.id, r]));
@@ -112,7 +114,7 @@ function loadPortfolio() {
 
   return {
     orgs, grants, payments, deliverables, approvals, agreements, conditions, documents, checks, budgets, waivers,
-    gifts, pbEntries,
+    gifts, pbEntries, applications, drafts,
     orgById: byId(orgs),
     grantById: byId(grants),
     paysByGrant: group(payments, 'grant_id'),
@@ -792,6 +794,75 @@ export function evaluate() {
     }
   }
 
+  // =========================================================================
+  // I. Inbound
+  //
+  // Every finding here is about silence. An application that is sitting is not
+  // a compliance problem in any technical sense — no money is at risk, no
+  // document is missing, nothing will fail an audit. What is at risk is a
+  // small organisation's planning, and the reason to put it on the same list
+  // as a held payment is that silence is the failure most easily mistaken for
+  // work in progress.
+  // =========================================================================
+  {
+    const OPEN = ['received', 'screening', 'shortlist', 'diligence'];
+    const open = P.applications.filter((a) => OPEN.includes(a.round));
+    const inboundFy = Math.max(...P.applications.map((a) => a.fiscal_year), new Date(T).getUTCFullYear());
+
+    // I1 — nobody has touched it. One finding: it is one visit to one queue.
+    const quiet = open
+      .filter((a) => -daysUntil(a.round_changed_at ?? a.submitted_at) >= 21)
+      .sort((a, b) => (a.round_changed_at ?? a.submitted_at).localeCompare(b.round_changed_at ?? b.submitted_at));
+    if (quiet.length) {
+      const longest = -daysUntil(quiet[0].round_changed_at ?? quiet[0].submitted_at);
+      add({
+        code: 'APPLICATION_STALE',
+        severity: longest >= 45 ? 'warning' : 'advisory',
+        title: `${quiet.length} ${quiet.length === 1 ? 'applicant has' : 'applicants have'} heard nothing for over three weeks`,
+        detail: `The longest is ${quiet[0].org_name} — ${quiet[0].ref}, untouched since ${fmtDate(quiet[0].round_changed_at ?? quiet[0].submitted_at)}, ${longest} days ago.`,
+        remedy: 'Move them on or decline them kindly. A slow no is worse than a fast one.',
+        entityType: 'inbound', entityId: inboundFy,
+        amount: quiet.reduce((s, a) => s + (a.amount_requested ?? 0), 0),
+      });
+    }
+
+    // I2 — the answer is written and the applicant does not have it.
+    const held = P.drafts
+      .filter((d) => d.status === 'draft' && -daysUntil(d.drafted_at) >= 7)
+      .sort((a, b) => a.drafted_at.localeCompare(b.drafted_at));
+    if (held.length) {
+      const byApp = new Map(P.applications.map((a) => [a.id, a]));
+      const oldest = -daysUntil(held[0].drafted_at);
+      add({
+        code: 'OUTREACH_DRAFT_HELD',
+        severity: 'warning',
+        title: `${held.length} drafted ${held.length === 1 ? 'letter is' : 'letters are'} waiting on approval`,
+        detail: `The oldest was written ${fmtDate(held[0].drafted_at)}, ${oldest} days ago, to ${byApp.get(held[0].application_id)?.org_name ?? 'an applicant'}. The answer exists; they do not have it.`,
+        remedy: 'Read them on Inbound and send or discard each one.',
+        entityType: 'inbound', entityId: inboundFy,
+      });
+    }
+
+    // I3 — the sharp one, and per application. We decided, recorded it, and
+    // never told them. Everything internal looks finished.
+    for (const a of P.applications) {
+      if (!['declined', 'invited'].includes(a.round)) continue;
+      const kind = a.round === 'declined' ? 'declined' : 'invitation';
+      const sent = P.drafts.some(
+        (d) => d.application_id === a.id && d.kind === kind && d.status === 'approved');
+      if (sent) continue;
+      const since = -daysUntil(a.round_changed_at ?? a.submitted_at);
+      add({
+        code: 'DECISION_NOT_COMMUNICATED',
+        severity: 'blocker',
+        title: `${a.org_name} was ${a.round === 'declined' ? 'declined' : 'invited to apply'} and never told`,
+        detail: `${a.ref} moved to ${a.round} ${fmtDate(a.round_changed_at ?? a.submitted_at)}, ${since} days ago, and no letter has gone out. On our side this looks finished; on theirs nothing has happened since the acknowledgement.`,
+        remedy: 'Approve the drafted letter on Inbound, or write one and send it today.',
+        entityType: 'application', entityId: a.id, amount: a.amount_requested ?? 0,
+      });
+    }
+  }
+
   const rank = { blocker: 0, warning: 1, advisory: 2 };
   out.sort((a, b) => {
     if (a.waived !== b.waived) return a.waived ? 1 : -1;
@@ -854,4 +925,7 @@ export const RULE_CATALOG = [
   ['GIVING_APPROVED_UNPAID', 'Approved match unpaid', 'A match approved over 30 days ago has not been disbursed.'],
   ['GIVING_ORG_FAILED_DILIGENCE', 'Match queued to a failed organisation', 'A gift is queued for matching to an organisation our own screening failed.'],
   ['GIVING_UNRECONCILED', 'Matched giving unreconciled', 'Matches paid do not equal the figure carried in the public benefit report.'],
+  ['APPLICATION_STALE', 'Applicant left waiting', 'An open application has had no movement for over three weeks.'],
+  ['OUTREACH_DRAFT_HELD', 'Drafted letter not sent', 'A letter has been written and left unapproved for over a week.'],
+  ['DECISION_NOT_COMMUNICATED', 'Decision never communicated', 'An application was decided and no letter went out.'],
 ];

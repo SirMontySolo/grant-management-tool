@@ -1016,6 +1016,27 @@ function seedApplications() {
       declineReason: 'We fund programmes that build AI and technology literacy at scale rather than the costs of individual school teams, and we are not able to support travel and competition fees.',
       declineSent: true,
     },
+    {
+      /* The one the rules engine exists for. The decision was made five weeks
+         ago and recorded; the letter was written and never approved, so the
+         applicant has heard nothing at all since the acknowledgement. Nothing
+         on the inbound screen is red about it — the round says declined, the
+         work looks finished — and the only thing that catches it is a rule
+         that asks whether the person on the other end was actually told. */
+      org_name: 'Fernwood Reentry Project', type: 'public_charity', ein: '45-5512097',
+      country: 'US', state: 'OH', city: 'Dayton',
+      annual_budget: 410000,
+      contact: ['Alvin Brooks', 'abrooks@example.org', 'Director'],
+      program_area: 'Economic Resilience',
+      title: 'Digital skills and job placement for people leaving incarceration',
+      summary: 'A twelve-week programme pairing digital skills training with placement support for people leaving incarceration in Montgomery County, run with the county reentry office.',
+      amount: 120000, months: 12,
+      attachments: ['Proposal', 'Project budget', 'Letter of support'],
+      round: 'declined', submitted: -52, moved: -36,
+      acknowledged: true,
+      declineReason: 'A strong proposal that sits close to our Economic Resilience priorities, but the FY2026 allocation is committed and we are not opening a new place-based commitment this year.',
+      declineSent: false,
+    },
   ];
 
   const ACTOR = 'Jordan Reyes';
