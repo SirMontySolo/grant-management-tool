@@ -7,6 +7,8 @@ import { core } from './routes/core.js';
 import { money } from './routes/money.js';
 import { ops } from './routes/ops.js';
 import { insight } from './routes/insight.js';
+import { agentsRouter } from './routes/agents.js';
+import { startRunner } from './lib/runner.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5174);
@@ -22,7 +24,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use('/api', core, money, ops, insight);
+app.use('/api', core, money, ops, insight, agentsRouter);
 app.get('/api/health', (req, res) => res.json({ ok: true, seeded: isSeeded() }));
 
 app.use((err, req, res, next) => {
@@ -42,5 +44,9 @@ if (!isSeeded()) {
   const { seed } = await import('./seed.js');
   console.log('Seeded:', seed());
 }
+
+// Agent tasks advance on a timer so that watching one is watching work, not a
+// spinner. One step per tick.
+startRunner();
 
 app.listen(PORT, () => console.log(`Grants API on http://localhost:${PORT}`));

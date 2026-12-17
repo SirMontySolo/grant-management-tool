@@ -4,8 +4,8 @@ import { useQuery } from './lib/api';
 import { country, initials, usdShort } from './lib/format';
 import type { Bootstrap, Finding, Grant, Organization } from './lib/types';
 import {
-  IconBudget, IconDashboard, IconDoc, IconGlobe, IconGrants, IconLibrary, IconMoney,
-  IconMoon, IconOrg, IconReport, IconSearch, IconShield, IconSun,
+  IconAgent, IconBudget, IconDashboard, IconDoc, IconGlobe, IconGrants, IconLibrary,
+  IconMoney, IconMoon, IconOrg, IconReport, IconSearch, IconShield, IconSun,
 } from './components/icons';
 
 import Dashboard from './pages/Dashboard';
@@ -19,6 +19,7 @@ import Budget from './pages/Budget';
 import Compliance from './pages/Compliance';
 import PublicBenefit from './pages/PublicBenefit';
 import Library from './pages/Library';
+import Tasks from './pages/Tasks';
 
 /* ------------------------------------------------------------------ search */
 
@@ -128,7 +129,7 @@ interface NavItem {
   label: string;
   icon: (p: { size?: number; className?: string }) => JSX.Element;
   end?: boolean;
-  key?: 'findings' | 'payments' | 'reports';
+  key?: 'findings' | 'payments' | 'reports' | 'tasks';
 }
 
 const NAV: { label: string; items: NavItem[] }[] = [
@@ -139,6 +140,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
       { to: '/compliance', label: 'Needs attention', icon: IconShield, key: 'findings' },
       { to: '/payments', label: 'Payments', icon: IconMoney, key: 'payments' },
       { to: '/reporting', label: 'Reporting', icon: IconReport, key: 'reports' },
+      { to: '/tasks', label: 'Agent tasks', icon: IconAgent, key: 'tasks' },
     ],
   },
   {
@@ -163,6 +165,7 @@ export default function App() {
   const { data: compliance } = useQuery<{ counts: { blocker: number; warning: number } }>('/compliance');
   const { data: run } = useQuery<{ totals: { count: number } }>('/payment-run');
   const { data: overdue } = useQuery<unknown[]>('/deliverables?overdue=true');
+  const { data: agentTasks } = useQuery<{ totals: { needs_you: number } }>('/agent-tasks');
 
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'light');
   useEffect(() => {
@@ -174,6 +177,7 @@ export default function App() {
     findings: { n: compliance?.counts.blocker ?? 0, tone: 'crit' },
     payments: { n: run?.totals.count ?? 0 },
     reports: { n: overdue?.length ?? 0, tone: (overdue?.length ?? 0) > 0 ? 'warn' : undefined },
+    tasks: { n: agentTasks?.totals.needs_you ?? 0, tone: 'crit' },
   };
 
   return (
@@ -253,6 +257,7 @@ export default function App() {
               <Route path="/compliance" element={<Compliance />} />
               <Route path="/public-benefit" element={<PublicBenefit />} />
               <Route path="/library" element={<Library />} />
+              <Route path="/tasks" element={<Tasks />} />
             </Routes>
           </div>
         </main>

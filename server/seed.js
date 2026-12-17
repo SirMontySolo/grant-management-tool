@@ -12,6 +12,8 @@
 import { db, run, insert, one, all, now } from './db.js';
 import { todayISO, addDays } from './lib/dates.js';
 import { TEMPLATES } from './lib/templates.js';
+import { AGENTS, PLAYBOOKS } from './lib/agents.js';
+import { createTask, tickOnce, decideProposal } from './lib/runner.js';
 
 const T = todayISO();
 const d = (n) => addDays(T, n);
@@ -27,7 +29,7 @@ export const PROGRAM_AREAS = [
 ];
 
 function wipe() {
-  const tables = ['finding_waivers','activity_log','tasks','public_benefit_entries','communications','budgets','documents','metrics','deliverables','payments','payment_batches','agreements','agreement_templates','approvals','conditions','grants','diligence_checks','contacts','organizations','staff'];
+  const tables = ['agent_notifications','agent_task_events','agent_tasks','agents','notification_settings','finding_waivers','activity_log','tasks','public_benefit_entries','communications','budgets','documents','metrics','deliverables','payments','payment_batches','agreements','agreement_templates','approvals','conditions','grants','diligence_checks','contacts','organizations','staff'];
   db.exec('PRAGMA foreign_keys = OFF');
   for (const t of tables) run(`DELETE FROM ${t}`);
   // No AUTOINCREMENT columns, so rowids naturally restart from 1 on an empty table.
@@ -808,6 +810,26 @@ function seed() {
     insert('tasks', { title, grant_id: g, org_id: null, due_date: due, assignee: 'Jordan Reyes', priority: pri, status: 'open', note: null, created_at: stamp, completed_at: null });
   }
 
+  // --- agents --------------------------------------------------------------
+  // The catalogue mirrors the playbooks in lib/agents.js; the table is what the
+  // UI reads so an operator can turn one off without a deploy.
+  for (const a of AGENTS) {
+    insert('agents', {
+      key: a.key, name: a.name, summary: a.summary, detail: a.detail,
+      scope_kind: a.scope_kind, scope_noun: a.scope_noun,
+      writes: JSON.stringify(a.writes ?? []), default_autonomy: a.default_autonomy,
+      est_minutes: a.est_minutes, is_active: 1,
+    });
+  }
+
+  insert('notification_settings', {
+    id: 1,
+    slack_enabled: 1, slack_channel: '#grants-ops',
+    email_enabled: 1, email_to: 'jordan.reyes@example.com',
+    sms_enabled: 0, sms_to: '+1 415 555 0168',
+    quiet_from: '19:00', quiet_to: '08:00',
+  });
+
   // --- a little history so "stalled" detection has something to read -------
   for (const g of all('SELECT id, grant_number, created_at, stage FROM grants')) {
     insert('activity_log', {
@@ -816,9 +838,84 @@ function seed() {
     });
   }
 
-  const counts = ['organizations','grants','payments','deliverables','approvals','diligence_checks','documents','public_benefit_entries']
+  seedAgentRuns();
+
+  const counts = ['organizations','grants','payments','deliverables','approvals','diligence_checks','documents','public_benefit_entries','agents','agent_tasks']
     .map((t) => `${t}=${one(`SELECT COUNT(*) n FROM ${t}`).n}`).join('  ');
   return counts;
+}
+
+
+/* A few runs already on the board, so the page opens on work in progress
+   rather than an empty state. Each one is driven by the real runner against
+   the real portfolio — nothing here is a mock-up of a task. */
+function seedAgentRuns() {
+  const drain = (max = 60) => { for (let i = 0; i < max; i += 1) if (!tickOnce()) break; };
+  const make = (o) => createTask({ createdBy: 'Jordan Reyes', ...o });
+  const suggestions = (key) => {
+    try { return (PLAYBOOKS[key]?.suggest?.() ?? []).map((x) => x.id); } catch { return []; }
+  };
+
+  // 1. Finished last week: reports chased, most sent, one declined because the
+  //    grantee had already been called.
+  const chase = make({
+    agentKey: 'report-chaser',
+    title: 'Chase reports due before year end',
+    instruction: 'Keep it warm — these are small teams in their busiest month.',
+    scopeIds: suggestions('report-chaser'),
+    autonomy: 'approve',
+    notify: { slack: true, email: true, sms: false, on: 'needs_input,finished', slackChannel: '#grants-ops', emailTo: 'jordan.reyes@example.com' },
+  });
+  drain();
+  const chaseProposals = all("SELECT id FROM agent_task_events WHERE task_id = ? AND kind = 'proposal' AND status = 'pending' ORDER BY seq", chase.id);
+  chaseProposals.forEach((p, i) => {
+    decideProposal(p.id, i === chaseProposals.length - 1 && chaseProposals.length > 1
+      ? { approve: false, actor: 'Jordan Reyes', note: 'Already spoke to them on the phone this morning.' }
+      : { approve: true, actor: 'Jordan Reyes' });
+  });
+
+  // 2. Ran itself overnight: internal tasks only, so no approval was needed.
+  make({
+    agentKey: 'reconciler',
+    title: 'Open reconciliation queries with Finance',
+    scopeIds: suggestions('reconciler'),
+    autonomy: 'auto',
+    notify: { slack: true, email: false, sms: false, on: 'finished', slackChannel: '#grants-ops' },
+  });
+  drain();
+
+  // 3. Waiting on a person: diligence refreshes are a compliance record, so
+  //    they are never applied without someone attesting to the result.
+  make({
+    agentKey: 'diligence-refresh',
+    title: 'Refresh diligence before the January payment run',
+    instruction: 'Rio Grande first — there is money against it on 9 January.',
+    scopeIds: suggestions('diligence-refresh'),
+    autonomy: 'approve',
+    notify: { slack: true, email: true, sms: true, on: 'needs_input,needs_review,finished', slackChannel: '#grants-ops', emailTo: 'jordan.reyes@example.com', smsTo: '+1 415 555 0168' },
+  });
+  drain();
+
+  // 4. Also waiting: dates that would land on a closed bank.
+  make({
+    agentKey: 'payment-dates',
+    title: 'Check the January run against the Fed calendar',
+    scopeIds: suggestions('payment-dates'),
+    autonomy: 'approve',
+    notify: { slack: true, email: false, sms: true, on: 'needs_input,needs_review', slackChannel: '#grants-ops', smsTo: '+1 415 555 0168' },
+  });
+  drain();
+
+  // 5. Standing: every Monday, before the week's payments are prepared.
+  make({
+    agentKey: 'diligence-refresh',
+    title: 'Monday diligence sweep',
+    instruction: 'Whatever has gone stale since last week.',
+    scopeIds: suggestions('diligence-refresh'),
+    autonomy: 'approve',
+    schedule: 'weekly',
+    notify: { slack: true, email: false, sms: false, on: 'needs_review', slackChannel: '#grants-ops' },
+  });
 }
 
 const isMain = process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop());

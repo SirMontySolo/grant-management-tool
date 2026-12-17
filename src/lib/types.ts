@@ -366,3 +366,119 @@ export interface BudgetLine {
   utilization: number;
   note: string | null;
 }
+
+/* ------------------------------------------------------------ agent tasks */
+
+export type TaskStatus =
+  | 'queued' | 'running' | 'needs_input' | 'needs_review'
+  | 'paused' | 'succeeded' | 'failed' | 'cancelled' | 'scheduled';
+
+export interface Agent {
+  key: string;
+  name: string;
+  summary: string;
+  detail?: string;
+  scope_kind: 'organization' | 'grant' | 'deliverable' | 'payment' | 'portfolio';
+  scope_noun: string;
+  writes: string[];
+  default_autonomy: 'approve' | 'auto';
+  est_minutes?: number;
+  suggested_count?: number;
+}
+
+export interface ScopeOption {
+  id: number;
+  label: string;
+  sub?: string;
+  urgent?: boolean;
+}
+
+export interface AgentTask {
+  id: number;
+  task_number: string;
+  agent_key: string;
+  agent_name: string;
+  title: string;
+  instruction?: string | null;
+  status: TaskStatus;
+  autonomy: 'approve' | 'auto';
+  scope_kind: Agent['scope_kind'];
+  scope_ids: number[];
+  scope_label?: string | null;
+  parent_task_id?: number | null;
+  origin: 'manual' | 'selection' | 'schedule' | 'finding';
+  schedule?: string | null;
+  next_run_at?: string | null;
+  created_by: string;
+  created_at: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+  last_event_at?: string | null;
+  result_summary?: string | null;
+  changes_applied: number;
+  notify_slack: number;
+  notify_email: number;
+  notify_sms: number;
+  notify_on: string[];
+  slack_channel?: string | null;
+  email_to?: string | null;
+  sms_to?: string | null;
+  steps: number;
+  steps_done: number;
+  proposals_pending: number;
+  proposals_approved: number;
+  questions_open: number;
+}
+
+export interface TaskEvent {
+  id: number;
+  task_id: number;
+  seq: number;
+  at: string;
+  kind: 'step' | 'message' | 'question' | 'proposal' | 'result' | 'error';
+  role: 'agent' | 'human' | 'system';
+  body: string;
+  detail?: string | null;
+  status?: string | null;
+  step_key?: string | null;
+  action?: { summary: string; ops: { op: string; table: string; id?: number }[] } | null;
+  grant_id?: number | null;
+  org_id?: number | null;
+  decided_by?: string | null;
+  decided_at?: string | null;
+  decision_note?: string | null;
+}
+
+export interface AgentNotification {
+  id: number;
+  task_id: number;
+  at: string;
+  channel: 'slack' | 'email' | 'sms';
+  target: string;
+  event: string;
+  subject: string;
+  body?: string | null;
+  status: string;
+  task_number?: string;
+}
+
+export interface TaskDetail {
+  task: AgentTask;
+  agent: Agent;
+  events: TaskEvent[];
+  scope: { id: number; label: string; to?: string }[];
+  notifications: AgentNotification[];
+  runs: AgentTask[];
+  parent?: { id: number; task_number: string; title: string } | null;
+}
+
+export interface NotificationSettings {
+  slack_enabled: number;
+  slack_channel?: string | null;
+  email_enabled: number;
+  email_to?: string | null;
+  sms_enabled: number;
+  sms_to?: string | null;
+  quiet_from?: string | null;
+  quiet_to?: string | null;
+}

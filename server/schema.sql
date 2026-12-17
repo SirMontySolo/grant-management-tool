@@ -415,3 +415,118 @@ CREATE TABLE IF NOT EXISTS finding_waivers (
   expires_at  TEXT,
   UNIQUE(code, entity_type, entity_id)
 );
+
+-- ============================================================================
+-- Agent tasks
+--
+-- Work a grants manager delegates: refreshing diligence, chasing reports,
+-- moving a payment off a bank holiday, drafting an agreement. The design
+-- follows the same rule as the rest of the system — nothing that changes a
+-- grant, a payment or a diligence record happens without a human decision.
+--
+--  * An agent produces STEPS (what it looked at) and PROPOSALS (what it wants
+--    to change). A proposal is inert until someone approves it, and applying
+--    one writes to activity_log under the name of the person who approved it,
+--    not the agent's.
+--  * A QUESTION blocks the task. An agent that is unsure stops and asks rather
+--    than guessing, which is the behaviour you want from anything near money.
+--  * Notifications are per task and per channel, because "tell me on Slack
+--    when this needs me" and "email me when it finishes" are different wants.
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS agents (
+  id               INTEGER PRIMARY KEY,
+  key              TEXT NOT NULL UNIQUE,
+  name             TEXT NOT NULL,
+  summary          TEXT NOT NULL,       -- one line, shown on the picker
+  detail           TEXT,                -- what it actually does, step by step
+  scope_kind       TEXT NOT NULL,       -- organization | grant | deliverable | payment | portfolio
+  scope_noun       TEXT NOT NULL,       -- "grantees", "reports", "instalments"
+  writes           TEXT,                -- JSON array: what it can propose to change
+  default_autonomy TEXT NOT NULL DEFAULT 'approve',  -- propose | approve | auto
+  est_minutes      INTEGER,
+  is_active        INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS agent_tasks (
+  id              INTEGER PRIMARY KEY,
+  task_number     TEXT NOT NULL UNIQUE,
+  agent_key       TEXT NOT NULL REFERENCES agents(key),
+  title           TEXT NOT NULL,
+  instruction     TEXT,
+  -- queued | running | needs_input | needs_review | paused | succeeded | failed | cancelled
+  status          TEXT NOT NULL DEFAULT 'queued',
+  autonomy        TEXT NOT NULL DEFAULT 'approve',
+  scope_kind      TEXT NOT NULL,
+  scope_ids       TEXT NOT NULL DEFAULT '[]',
+  scope_label     TEXT,
+  parent_task_id  INTEGER REFERENCES agent_tasks(id) ON DELETE SET NULL,
+  origin          TEXT NOT NULL DEFAULT 'manual',   -- manual | selection | schedule | finding
+  schedule        TEXT,                              -- NULL | daily | weekly | monthly
+  next_run_at     TEXT,
+  created_by      TEXT NOT NULL,
+  created_at      TEXT NOT NULL,
+  started_at      TEXT,
+  finished_at     TEXT,
+  last_event_at   TEXT,
+  result_summary  TEXT,
+  changes_applied INTEGER NOT NULL DEFAULT 0,
+  notify_slack    INTEGER NOT NULL DEFAULT 0,
+  notify_email    INTEGER NOT NULL DEFAULT 0,
+  notify_sms      INTEGER NOT NULL DEFAULT 0,
+  notify_on       TEXT NOT NULL DEFAULT 'needs_input,finished',
+  slack_channel   TEXT,
+  email_to        TEXT,
+  sms_to          TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_agent_task_status ON agent_tasks(status, created_at);
+
+CREATE TABLE IF NOT EXISTS agent_task_events (
+  id             INTEGER PRIMARY KEY,
+  task_id        INTEGER NOT NULL REFERENCES agent_tasks(id) ON DELETE CASCADE,
+  seq            INTEGER NOT NULL,
+  at             TEXT NOT NULL,
+  kind           TEXT NOT NULL,   -- step | message | question | proposal | result | error
+  role           TEXT NOT NULL,   -- agent | human | system
+  body           TEXT NOT NULL,
+  detail         TEXT,
+  -- step: pending|ok|warn|fail · question: open|answered · proposal: pending|approved|rejected
+  status         TEXT,
+  step_key       TEXT,            -- which playbook step this row is
+  step_args      TEXT,            -- JSON
+  action         TEXT,            -- JSON {op,table,id,data,summary} a proposal would apply
+  grant_id       INTEGER REFERENCES grants(id) ON DELETE SET NULL,
+  org_id         INTEGER REFERENCES organizations(id) ON DELETE SET NULL,
+  decided_by     TEXT,
+  decided_at     TEXT,
+  decision_note  TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_agent_event_task ON agent_task_events(task_id, seq);
+
+-- Outbound notifications. Nothing leaves the machine in this build; the row is
+-- the record of what would have been sent, and the UI says so.
+CREATE TABLE IF NOT EXISTS agent_notifications (
+  id        INTEGER PRIMARY KEY,
+  task_id   INTEGER NOT NULL REFERENCES agent_tasks(id) ON DELETE CASCADE,
+  at        TEXT NOT NULL,
+  channel   TEXT NOT NULL,        -- slack | email | sms
+  target    TEXT NOT NULL,
+  event     TEXT NOT NULL,        -- started | needs_input | needs_review | finished | failed
+  subject   TEXT NOT NULL,
+  body      TEXT,
+  status    TEXT NOT NULL DEFAULT 'simulated'
+);
+CREATE INDEX IF NOT EXISTS idx_agent_notif_task ON agent_notifications(task_id, at);
+
+-- One row: where notifications go by default when a task does not say.
+CREATE TABLE IF NOT EXISTS notification_settings (
+  id             INTEGER PRIMARY KEY CHECK (id = 1),
+  slack_enabled  INTEGER NOT NULL DEFAULT 1,
+  slack_channel  TEXT,
+  email_enabled  INTEGER NOT NULL DEFAULT 1,
+  email_to       TEXT,
+  sms_enabled    INTEGER NOT NULL DEFAULT 0,
+  sms_to         TEXT,
+  quiet_from     TEXT,
+  quiet_to       TEXT
+);

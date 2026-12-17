@@ -231,6 +231,40 @@ results, documents, and the activity log — into a single document.
 
 ---
 
+## What may be delegated
+
+A grants manager's working day is mostly checking: which diligence has gone
+stale, which report has not arrived, which payment date lands on a bank
+holiday. That is the part worth handing to an agent. The part that is *not*
+worth handing over is the decision at the end of it, because every one of those
+decisions is an attestation.
+
+So the line this system draws is at the record, not at the task:
+
+- An agent may **read** anything, and may **prepare** anything.
+- An agent may not **assert**. A diligence check is a statement by a named
+  person that they looked and this is what they found; recording one on an
+  agent's say-so would make the diligence file worthless to an auditor,
+  whatever it said inside.
+
+In practice that means a run's output is a set of proposals, each naming the
+table it would write to, and the approval is what performs the write. The
+placeholders `@now` and `@actor` are resolved at approval time, so the
+`performed_by` on a diligence check and the actor on its activity-log entry are
+the person who approved it. The `auto` autonomy level exists for genuinely
+clerical work — an internal note, a reminder flag — and is refused outright on
+`payments`, `grants`, `diligence_checks` and `agreements`.
+
+The second rule is that an agent asks rather than guesses. The three cases
+planted in the demo data are the ones that matter: a grantee with no EIN (there
+is no 501(c)(3) registration to look up, so no check can pass), a check that
+previously came back `failed` (an agent must not paper over it), and an
+equivalency determination still pending (it cannot be asserted as current).
+Each becomes a question against that grantee, the rest of the run continues,
+and the task lands in *needs input* with the question attached.
+
+---
+
 ## A note on the vocabulary
 
 | Term | Meaning here |

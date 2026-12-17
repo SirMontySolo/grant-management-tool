@@ -116,3 +116,7 @@ export const place = (c?: string | null, city?: string | null, state?: string | 
   (c === 'US'
     ? [city, state].filter(Boolean).join(', ')
     : [city, country(c)].filter(Boolean).join(', ')) || '—';
+
+/** "1 grantee", not "1 grantees". The nouns this is used with are plain plurals. */
+export const countOf = (n: number, noun: string) =>
+  `${n} ${n === 1 && noun.endsWith('s') ? noun.slice(0, -1) : noun}`;

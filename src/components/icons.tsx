@@ -88,3 +88,6 @@ export const IconFlag = ({ size, className }: P) => (
 export const IconUsers = ({ size, className }: P) => (
   <svg {...s(size)} className={className}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16.5 5.3a3.5 3.5 0 0 1 0 6.4M18 20a6.4 6.4 0 0 0-2-4.6" /></svg>
 );
+export const IconAgent = ({ size, className }: P) => (
+  <svg {...s(size)} className={className}><rect x="4" y="8" width="16" height="11" rx="3" /><path d="M12 8V4.5" /><circle cx="12" cy="3.2" r="1.2" /><path d="M9.5 13h.01M14.5 13h.01" /><path d="M9.5 16h5" /><path d="M1.5 12.5v2M22.5 12.5v2" /></svg>
+);

@@ -132,6 +132,56 @@ instalments become a batch submitted to Finance.
 
 ![The payment run](docs/img/payments.png)
 
+### Agent tasks
+
+The grants manager can hand work to an agent, and the whole design rests on one
+line: **agents read anything and decide nothing.** A run produces *proposals* —
+described changes with an Approve and a Decline beside them — and the count of
+what is waiting on a person is the most prominent number on the page.
+
+Six agents, each a readable playbook (`suggest` / `plan` / `execute`) rather
+than a black box:
+
+| Agent | What it does |
+|---|---|
+| **Diligence refresher** | Finds checks that expired or were never run, works out which ones that grantee actually needs, and prepares the dated record |
+| **Report chaser** | Drafts a chase per grantee for reports late or nearly due, written to be easy to answer |
+| **Payment date reviewer** | Checks each instalment against the Federal Reserve calendar and proposes a working date |
+| **Agreement drafter** | Picks the template, fills the merge fields, flags what it cannot fill |
+| **Closeout reviewer** | Checks whether a grant past its period is genuinely finished |
+| **Finance reconciler** | Finds disbursements paid but never tied to the ledger |
+
+- **Create** a task from scratch — pick the agent, tick the scope (what the
+  agent says is outstanding is pre-ticked, urgent ones flagged), set autonomy,
+  schedule and notifications.
+- **Create from a selection** — tick several tasks and build a follow-up whose
+  scope is their union, re-tested against the portfolio as it stands now, so
+  the follow-up covers what is still wrong rather than repeating settled work.
+- **Monitor** — live status and a step-by-step timeline while a run is in
+  flight; the list polls only while something is actually moving.
+- **Interact** — message the agent, answer its questions, approve or decline
+  each change (declining takes a written reason), pause, resume, cancel, re-run.
+- **Notify** — per task, over **Slack, email and text**, on the moments worth an
+  interruption. Nothing leaves the machine in this build: every send is recorded
+  in `agent_notifications` and the UI says so.
+
+Two rules the runner enforces whatever the task is set to. An agent on
+`auto` autonomy may apply its own low-risk changes, but **never** to
+`payments`, `grants`, `diligence_checks` or `agreements` — those always stop
+for a person. And an approval resolves `@now` and `@actor` at the moment of
+approval, so the activity log names the human who accepted the change, not the
+agent that drafted it.
+
+An agent that cannot support a claim asks instead of guessing. The seeded run
+is a worked example: the diligence refresher will not record a Pub. 78 pass for
+a grantee with no EIN, will not write `passed` over a prior `failed`, and will
+not assert an equivalency determination that is still pending — each becomes a
+question, one per grantee, and the rest of the run carries on.
+
+![Agent tasks](docs/img/agent-tasks.png)
+
+![Changes waiting on a decision](docs/img/agent-task-changes.png)
+
 ### Reporting out
 
 - **Public benefit** — grants plus everything else the company gives that is
@@ -162,6 +212,7 @@ entity, and a before/after diff.
 | **Grantees** | The payee file: diligence, financial health, documents, history |
 | **Budget** | Allocation against commitments and cash out, by programme |
 | **Public benefit** | Source data for the annual report |
+| **Agent tasks** | Delegated work: create, monitor, decide on every change, notify |
 | **Library** | Templates, registers, the complete change log |
 
 ![A grant](docs/img/grant-detail.png)
@@ -175,14 +226,16 @@ printed.
 
 ```
 server/
-  schema.sql        20 tables; the design notes are in the header
+  schema.sql        25 tables; the design notes are in the header
   db.js             node:sqlite wrapper
   lib/rules.js      the rules engine — 33 rules, one evaluator
   lib/dates.js      bank holidays, banking days, fiscal years
   lib/templates.js  7 agreement templates and the merge-field renderer
   lib/places.js     state and country names for reporting
   lib/audit.js      activity log and diffing
-  routes/           core · money · ops · insight
+  lib/agents.js     the six agent playbooks — suggest / plan / execute
+  lib/runner.js     the task loop, autonomy guards, proposal application
+  routes/           core · money · ops · insight · agents
 src/
   pages/            one file per screen
   components/       ui.tsx · charts.tsx · FindingRow.tsx · icons.tsx
