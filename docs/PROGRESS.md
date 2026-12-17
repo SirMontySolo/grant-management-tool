@@ -5,6 +5,31 @@ done and what is next. Newest first.
 
 ## Done
 
+### Print styles
+Printing is a supported output, not an accident: a grant record carried into a
+meeting, the payment run taken to Finance, Needs attention worked through on
+paper.
+
+- A reader in dark mode gets the light palette back — the whole dark token
+  block is overridden inside `@media print`.
+- The shell is sized to content rather than the viewport (`html, body, #root,
+  .app, .main`), or an empty grid reserves a whole page before anything is
+  read. That was the bug that made a printed drawer start on page 2.
+- An overlay open at print time **becomes** the document:
+  `body:has(.scrim) .content { display: none }`, and the scrim and drawer go
+  static. Printing the record you are looking at is what you meant.
+- The topbar survives, stripped, because that is where the synthetic-data
+  marker lives. A printed page outlives the tab it came from, and a sheet of
+  invented EINs with nothing on it to say so is the one artefact here that
+  could mislead somebody.
+- `break-inside: avoid` on the small things only — a card holding a long
+  register flows, because forcing forty items onto one page only produces a
+  blank one before it. `thead` repeats. External link URLs print after the
+  link. The narrow-viewport grid collapse is undone: small tiles sit side by
+  side on A4.
+- Verified by rendering `/compliance`, `/payments`, `/fund` and an open
+  drawer to PDF **from dark mode**.
+
 ### Inbound rules, and findings that link somewhere
 Three rules in the engine (now 40), all of them about silence.
 

@@ -1305,9 +1305,117 @@ table.t td.when, table.t th.when { white-space: nowrap; }
 
 .giving-modal-text { font-size: 13px; line-height: 1.65; color: var(--ink-2); margin: 0 0 14px; }
 
+/* ------------------------------------------------------------------ print */
+
+/* These pages get printed: a grant record carried into a meeting, the payment
+   run taken to Finance, Needs attention worked through on paper, the public
+   benefit draft marked up. So printing is a supported output rather than an
+   accident, and three things follow.
+
+   A reader in dark mode gets the light palette back — printing a dark theme
+   wastes ink and reads badly on white. The chrome goes, because a sidebar and
+   a search box mean nothing on paper, but the demonstration marker stays:
+   a printed page outlives the tab it came from, and a sheet of invented EINs
+   with nothing on it to say so is the one artefact here that could mislead
+   somebody. And URLs are printed after their links, because a reference that
+   cannot be followed off the page is not a reference. */
 @media print {
-  .sidebar, .topbar, .page-actions, .btn { display: none !important; }
+  /* Force the light tokens whatever the screen was set to. */
+  :root[data-theme='dark'] {
+    color-scheme: light;
+    --plane: #ffffff; --surface: #ffffff; --surface-2: #fafaf9; --surface-3: #f1f1ee;
+    --border: #d8d8d4; --border-strong: #b9b9b3;
+    --ink: #000000; --ink-2: #3f3f3c; --ink-3: #6b6b66; --ink-inv: #ffffff;
+    --accent: #1f6fd0; --accent-ink: #15529c; --accent-wash: #edf4fd; --accent-border: #c3dbf7;
+    --good: #0aac23; --good-ink: #046c14; --good-wash: #eaf7ec; --good-border: #bfe4c6;
+    --warn: #fbb315; --warn-ink: #8a5900; --warn-wash: #fdf4e2; --warn-border: #f2dcae;
+    --serious: #f18a59; --serious-ink: #9a4415;
+    --crit: #dc3c3d; --crit-ink: #a52628; --crit-wash: #fdeded; --crit-border: #f3c9c9;
+    --grid: #e7e7e7; --axis: #c2c2c2; --chart-surface: #ffffff;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+    --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+    --b150: #b6d5f8; --b250: #84b9f3; --b350: #519ced;
+    --b450: #257de0; --b550: #1b64be; --b650: #0f4a96;
+  }
+
+  @page { margin: 14mm 12mm; }
+
+  /* The shell is sized to the viewport on screen; on paper it is sized to
+     its content, or an empty grid reserves a page before anything is read. */
+  html, body, #root { height: auto; background: #fff; }
+  body { font-size: 10.5pt; }
+  .app { height: auto; min-height: 0; overflow: visible; }
+  .main { overflow: visible; min-height: 0; }
+
+  /* Chrome that means nothing on paper. The topbar stays, stripped, because
+     it is what carries the marker. */
+  .sidebar, .page-actions, .btn, .tabs, .filters,
+  .x-btn, .search, .scrim,
+  .pagination, .finding-actions, .gift-actions, .draft-actions { display: none !important; }
+
+  .topbar {
+    height: auto; padding: 0 0 8px; border-bottom: 1px solid var(--border-strong);
+    margin-bottom: 12px; background: none;
+  }
+
   .app { grid-template-columns: 1fr; }
-  .content { overflow: visible; }
-  .card { break-inside: avoid; box-shadow: none; }
+  .content { overflow: visible; padding: 0; height: auto; }
+
+  /* An overlay open when the user hit print becomes the document: printing a
+     record you are looking at is what you meant, not the list behind it. The
+     topbar is kept either way, because that is where the marker lives. */
+  body:has(.scrim) .content { display: none !important; }
+  .scrim {
+    position: static !important; inset: auto !important;
+    display: block !important; background: none !important;
+    padding: 0 !important; overflow: visible !important;
+  }
+  .drawer, .modal {
+    position: static !important; inset: auto !important;
+    width: auto !important; max-width: none !important;
+    height: auto !important; max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important; border: 0 !important; transform: none !important;
+  }
+  .panel-body { overflow: visible !important; height: auto !important; }
+
+  /* The marker outlives the tab. */
+  .demo-banner, .pub-demo {
+    display: flex !important;
+    border: 1px solid var(--border-strong); background: #fff;
+    padding: 4px 8px; font-size: 9pt; color: #000;
+  }
+
+  /* Small things stay whole; a card holding a long list is allowed to flow,
+     because forcing a forty-item register onto one page only produces a blank
+     one before it. */
+  .finding, .gift, .reason, .gate, .draft, .stat, .pledge, .refusal,
+  .sugg, tr, .ev { break-inside: avoid; }
+  .card { box-shadow: none; border: 1px solid var(--border-strong); }
+  h1, h2, h3, .card-title, .page-title { break-after: avoid; }
+
+  /* A long register runs over pages; its header should come with it. And on
+     a narrower page the columns are allowed to find their own widths rather
+     than squeezing the first one to a word a line. */
+  thead { display: table-header-group; }
+  tfoot { display: table-footer-group; }
+  table.t { table-layout: auto; font-size: 9pt; }
+  table.t th, table.t td { padding: 5px 7px; }
+
+  /* A reference you cannot follow is not a reference. Internal links are
+     already identified by the record number next to them, so only external
+     ones earn the space. */
+  a[href^='http']::after {
+    content: ' (' attr(href) ')';
+    font-size: 8.5pt; color: var(--ink-3); word-break: break-all;
+  }
+
+  /* Charts print: they are the argument on several of these pages. */
+  svg { max-width: 100%; }
+
+  /* The narrow-viewport collapse is for phones, not for A4: small tiles
+     still sit side by side on a sheet of paper. */
+  .grid-2, .grid-4, .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grid-main, .grid-side { grid-template-columns: minmax(0, 1fr); }
 }
