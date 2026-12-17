@@ -113,6 +113,7 @@ agentsRouter.get('/agent-tasks/:id', (req, res) => {
     if (kind === 'deliverable') scope = all(`SELECT d.id, d.title || ' — ' || o.legal_name AS label, g.id AS gid FROM deliverables d JOIN grants g ON g.id = d.grant_id JOIN organizations o ON o.id = g.org_id WHERE d.id IN (${qs})`, ...ids).map((r) => ({ id: r.id, label: r.label, to: `/grants/${r.gid}` }));
     if (kind === 'payment') scope = all(`SELECT p.id, g.grant_number || ' instalment ' || p.installment_no AS label, g.id AS gid FROM payments p JOIN grants g ON g.id = p.grant_id WHERE p.id IN (${qs})`, ...ids).map((r) => ({ id: r.id, label: r.label, to: `/grants/${r.gid}` }));
     if (kind === 'gift') scope = all(`SELECT id, staff_name || ' — ' || org_name AS label FROM employee_gifts WHERE id IN (${qs})`, ...ids).map((r) => ({ ...r, to: '/giving' }));
+    if (kind === 'application') scope = all(`SELECT id, ref || ' · ' || org_name AS label FROM applications WHERE id IN (${qs})`, ...ids).map((r) => ({ ...r, to: `/inbound?round=all&app=${r.id}` }));
   }
 
   res.json({

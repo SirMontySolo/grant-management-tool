@@ -26,7 +26,7 @@ export const PROTECTED = new Set(['payments', 'grants', 'diligence_checks', 'agr
    than trusted, so a bad playbook cannot reach the audit log or the schema. */
 const WRITABLE = new Set([
   'payments', 'grants', 'diligence_checks', 'agreements', 'employee_gifts',
-  'communications', 'tasks', 'deliverables', 'conditions',
+  'communications', 'tasks', 'deliverables', 'conditions', 'outreach_drafts',
 ]);
 
 /* These two lists do different jobs and it is worth being clear which. If a

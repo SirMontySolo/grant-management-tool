@@ -270,7 +270,7 @@ intake.post('/applications/:id/draft', (req, res) => {
   const app = one('SELECT * FROM applications WHERE id = ?', Number(req.params.id));
   if (!app) return res.status(404).json({ error: 'not found' });
   const kind = String(req.body?.kind ?? '');
-  if (!['acknowledgement', 'request_info', 'advanced', 'declined', 'invitation'].includes(kind)) {
+  if (!['acknowledgement', 'request_info', 'advanced', 'declined', 'invitation', 'holding'].includes(kind)) {
     return res.status(400).json({ error: 'bad kind' });
   }
   const actor = actorOf(req);
@@ -278,7 +278,15 @@ intake.post('/applications/:id/draft', (req, res) => {
   if (kind === 'request_info' && score.gaps.length === 0) {
     return res.status(409).json({ error: 'nothing missing', message: 'Nothing is outstanding on this application, so there is nothing to ask for.' });
   }
-  const id = putDraft(app, kind, { actor, score, extra: { to: nextRound(app.round), reason: app.decline_reason } });
+  const id = putDraft(app, kind, {
+    actor, score,
+    extra: {
+      to: nextRound(app.round),
+      reason: app.decline_reason,
+      days: waitingDays(app),
+      round: app.round,
+    },
+  });
   event(app.id, { actor, kind: 'outreach', summary: `Drafted: ${kind.replace(/_/g, ' ')}`, detail: 'Waiting on someone to read it.' });
   res.status(201).json(one('SELECT * FROM outreach_drafts WHERE id = ?', id));
 });

@@ -23,6 +23,7 @@ import { FRESHNESS, requiredChecks, CHECK_LABELS } from './rules.js';
 import { TEMPLATES, render, suggestTemplate } from './templates.js';
 import { todayISO, addDays, daysBetween, daysUntil, fmtDate, isBankingDay, nextBankingDay, holidayName } from './dates.js';
 import { programmeYear } from './giving.js';
+import { OPEN_ROUNDS, roundLabel, draftFor, scoreApplication } from './intake.js';
 
 const money = (n) => `$${Math.round(n ?? 0).toLocaleString('en-US')}`;
 const OPEN_STAGES = "('intake','diligence','approval','agreement','active','closeout')";
@@ -136,6 +137,22 @@ export const AGENTS = [
     writes: ['employee_gifts', 'tasks'],
     default_autonomy: 'approve',
     est_minutes: 3,
+  },
+  {
+    key: 'applicant-replies',
+    name: 'Applicant replies',
+    summary: 'Finds applicants who have heard nothing — decided and never told, or simply left waiting — and drafts what to send.',
+    detail:
+      'The acknowledgement promises an answer within three weeks either way, so an application '
+      + 'sitting past that is a promise already broken. Worse is one decided weeks ago where the '
+      + 'letter was never sent: on our side it looks finished. The agent writes the letter; it does '
+      + 'not send it. Approving a change here puts a draft in the outreach queue, where a person '
+      + 'still reads it before it goes.',
+    scope_kind: 'application',
+    scope_noun: 'applicants',
+    writes: ['outreach_drafts'],
+    default_autonomy: 'approve',
+    est_minutes: 4,
   },
 ];
 
@@ -804,6 +821,127 @@ export const PLAYBOOKS = {
               match_decided_by: '@actor',
               match_note: reason,
               updated_at: '@now',
+            },
+          }],
+        }),
+      };
+    },
+  },
+
+  /* --------------------------------------------------------------------- */
+  /* Silence, found and answered. Nothing here sends anything: the agent's
+     output is a draft in the same queue a person already works through, so
+     approving its proposal buys one more letter to read, not one more letter
+     sent. Two gates on an email to somebody outside the company is the right
+     number. */
+  'applicant-replies': {
+    suggest() {
+      const out = [];
+      const drafts = all('SELECT * FROM outreach_drafts');
+      const sent = (id, kind) => drafts.some((d) => d.application_id === id && d.kind === kind && d.status === 'approved');
+      const queued = (id, kind) => drafts.some((d) => d.application_id === id && d.kind === kind && d.status === 'draft');
+
+      /* An application whose letter is written but unapproved stays on this
+         list. The agent has nothing to add to it — writing a second draft
+         would be worse than useless — but leaving it out would let the run
+         report that everyone has been answered when one of them is waiting on
+         a person who forgot. It comes back as "nothing to do, and here is
+         why", which is the useful answer. */
+      for (const a of all('SELECT * FROM applications ORDER BY round_changed_at')) {
+        const since = Math.abs(daysUntil(a.round_changed_at ?? a.submitted_at));
+        if (['declined', 'invited'].includes(a.round)) {
+          const kind = a.round === 'declined' ? 'declined' : 'invitation';
+          if (sent(a.id, kind)) continue;
+          const held = queued(a.id, kind);
+          out.push({
+            id: a.id,
+            label: a.org_name,
+            sub: held
+              ? `${a.ref} · ${a.round} ${since}d ago · letter written, never approved`
+              : `${a.ref} · ${a.round} ${fmtDate(a.round_changed_at ?? a.submitted_at)} · never told · ${since}d`,
+            urgent: true,
+          });
+        } else if (OPEN_ROUNDS.includes(a.round) && since >= 21) {
+          const held = queued(a.id, 'holding');
+          out.push({
+            id: a.id,
+            label: a.org_name,
+            sub: held
+              ? `${a.ref} · holding note written, never approved · ${since}d`
+              : `${a.ref} · ${roundLabel(a.round).toLowerCase()} · no movement for ${since}d`,
+            urgent: since >= 45,
+          });
+        }
+      }
+      return out;
+    },
+    plan(task) {
+      return JSON.parse(task.scope_ids).map((id) => {
+        const a = one('SELECT ref, org_name FROM applications WHERE id = ?', id);
+        return { key: 'write', label: `${a?.org_name ?? `application ${id}`} — ${a?.ref ?? ''}`.trim(), args: { id } };
+      });
+    },
+    execute(task, step) {
+      const a = one('SELECT * FROM applications WHERE id = ?', step.args.id);
+      if (!a) return { status: 'fail', note: 'That application has gone away.' };
+
+      const decided = ['declined', 'invited'].includes(a.round);
+      const kind = a.round === 'declined' ? 'declined' : a.round === 'invited' ? 'invitation' : 'holding';
+      const since = Math.abs(daysUntil(a.round_changed_at ?? a.submitted_at));
+
+      const prior = all('SELECT * FROM outreach_drafts WHERE application_id = ? AND kind = ?', a.id, kind);
+      if (prior.some((d) => d.status === 'approved')) {
+        return { status: 'ok', note: `Already written to on ${fmtDate(prior.find((d) => d.status === 'approved').decided_at)}.` };
+      }
+      if (prior.some((d) => d.status === 'draft')) {
+        const d = prior.find((x) => x.status === 'draft');
+        return {
+          status: 'warn',
+          note: `Nothing for me to write: the ${kind.replace(/_/g, ' ')} letter was drafted ${fmtDate(d.drafted_at)} and never approved. ${a.org_name} is waiting on a person, not on a draft.`,
+          detail: `Outreach queue · ${d.subject}`,
+        };
+      }
+      if (!decided && since < 21) {
+        return { status: 'ok', note: `Last moved ${since} days ago — still inside the three weeks we promised.` };
+      }
+
+      /* Declining without a recorded reason is the one case the agent will
+         not paper over. It can write the letter; it cannot invent why. */
+      if (a.round === 'declined' && !a.decline_reason) {
+        return {
+          status: 'warn',
+          note: `${a.org_name} was declined ${since} days ago with no reason on the record.`,
+          question: `${a.ref} — ${a.org_name} was declined ${fmtDate(a.round_changed_at)} and no reason was recorded. I will not write a decline letter around a blank, because the applicant deserves something they can act on. What was the reason?`,
+        };
+      }
+
+      const letter = draftFor(a, kind, {
+        actor: task.created_by || 'The grants team',
+        score: scoreApplication(a),
+        extra: {
+          reason: a.decline_reason,
+          days: since,
+          round: a.round,
+          by: fmtDate(addDays(todayISO(), 14)),
+        },
+      });
+
+      return {
+        status: 'warn',
+        note: decided
+          ? `${a.org_name} was ${a.round === 'declined' ? 'declined' : 'invited'} ${since} days ago and has never been told.`
+          : `${a.org_name} has had no movement for ${since} days, against the three weeks the acknowledgement promised.`,
+        detail: letter.reason,
+        proposal: makeProposal(`Draft the ${kind.replace(/_/g, ' ')} letter to ${a.org_name}`, {
+          detail: `Subject: ${letter.subject}\n\n${letter.body}\n\nApproving this puts the letter in the outreach queue. It is not sent: somebody still reads it there and decides.`,
+          summary: `Drafted the ${kind.replace(/_/g, ' ')} letter to ${a.org_name} (${a.ref})`,
+          ops: [{
+            op: 'insert', table: 'outreach_drafts',
+            data: {
+              application_id: a.id, kind,
+              to_name: a.contact_name, to_email: a.contact_email,
+              subject: letter.subject, body: letter.body, reason: letter.reason,
+              status: 'draft', drafted_at: '@now', drafted_by: '@actor',
             },
           }],
         }),

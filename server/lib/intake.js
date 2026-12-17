@@ -19,7 +19,7 @@
    -------------------------------------------------------------------------- */
 
 import { all, one } from '../db.js';
-import { todayISO } from './dates.js';
+import { todayISO, fmtDate } from './dates.js';
 
 /* ------------------------------------------------------------------ rounds */
 
@@ -342,7 +342,7 @@ export function draftFor(app, kind, { actor = 'The grants team', score = null, e
         reason: 'Sent on receipt so the applicant knows it arrived and what the timetable is.',
         body: `${hi}
 
-Thank you for your application for ${app.project_title}. It reached us on ${app.submitted_at.slice(0, 10)} and is logged as ${ref}; please quote that reference if you write to us.
+Thank you for your application for ${app.project_title}. It reached us on ${fmtDate(app.submitted_at)} and is logged as ${ref}; please quote that reference if you write to us.
 
 We read everything that comes in. Our first pass is on eligibility and whether the work sits inside one of our programmes, and we aim to come back to you within three weeks either way. If we need anything further to assess it, we will ask for that specifically rather than send you a form.
 
@@ -415,6 +415,40 @@ That is a decision about fit and about the money we have this year, not a judgem
 
 We are sorry not to have better news.${SIGNOFF(actor)}`,
       };
+
+    /* The acknowledgement promises an answer within three weeks either way.
+       An application sitting past that has broken a promise the company made
+       in writing, and this is the letter that owns it rather than hoping
+       nobody is counting. It makes no new promise it cannot keep: it says
+       where the application actually is and when we will next write. */
+    case 'holding': {
+      const days = extra.days ?? 21;
+      /* The internal round names are for us. "Your application is at
+         received" is not a sentence anyone says to an applicant. */
+      const WHERE = {
+        received: 'in the queue to be read',
+        screening: 'with us for the eligibility and fit review',
+        shortlist: 'with our Corporate Philanthropy Lead for a funding view',
+        diligence: 'in the checks we run before any commitment',
+      };
+      const where = WHERE[extra.round] ?? null;
+      return {
+        kind,
+        subject: `Still with us — ${app.project_title} (${ref})`,
+        reason: `No movement for ${days} days, against the three weeks the acknowledgement promised.`,
+        body: `${hi}
+
+I am writing about your application for ${app.project_title} (${ref}), which reached us on ${fmtDate(app.submitted_at)}.
+
+We said we would come back to you within three weeks either way, and we have not. That is our fault and I am sorry for it. ${
+  where
+    ? `Your application is ${where}. Nothing is wrong with it and nothing further is needed from you at this stage.`
+    : 'Nothing is wrong with your application and nothing further is needed from you at this stage.'
+}
+
+I would rather give you a date than another assurance: we will write again with a decision or a specific question by ${extra.by ?? 'the end of the month'}. If that slips, you will hear from us about the slip rather than hear nothing.${SIGNOFF(actor)}`,
+      };
+    }
 
     default:
       throw new Error(`No draft of kind ${kind}`);

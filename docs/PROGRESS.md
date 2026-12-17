@@ -5,6 +5,29 @@ done and what is next. Newest first.
 
 ## Done
 
+### An eighth agent: applicant replies
+Silence, found and answered. Two cases, and a third that is the interesting
+one.
+
+- **Decided and never told** → draft the decline or invitation letter.
+- **Open and left waiting** → a new `holding` letter kind. The
+  acknowledgement promises an answer within three weeks either way, so an
+  application past that has broken a promise the company made in writing. The
+  letter owns it, says where the application actually is in plain words (not
+  "your application is at received"), and gives a date rather than another
+  assurance.
+- **Written but never approved** → the agent proposes *nothing* and says so.
+  A second draft would be worse than useless; the applicant is waiting on a
+  person, not on a draft. It stays in the pick list rather than being filtered
+  out, because leaving it out would let a run report that everyone has been
+  answered.
+- A decline with no reason on the record raises a **question**, not a letter.
+  The agent can write the letter; it cannot invent why.
+- Nothing is sent. Approving a change puts a draft in the outreach queue where
+  a person still reads it — two gates on an email going outside the company.
+- Also fixed: the acknowledgement and holding letters printed a raw ISO date
+  (`2026-11-22`) at the applicant.
+
 ### A seventh agent: the giving queue reviewer
 Works the matching-gift pile. Three outcomes per request, and the third is
 the one worth having.

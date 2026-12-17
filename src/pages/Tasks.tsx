@@ -130,7 +130,8 @@ export default function Tasks() {
           <h1 className="page-title">Agent tasks</h1>
           <p className="page-sub">
             Work handed to an agent. Agents read the portfolio and prepare changes; nothing reaches a
-            grant, a payment, a diligence record or an agreement until you approve it.
+            grant, a payment, a diligence record, an agreement or a colleague's matched gift until
+            you approve it — and nothing is sent to anyone outside the company at all.
           </p>
         </div>
         <div className="page-actions">
