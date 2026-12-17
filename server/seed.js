@@ -14,6 +14,7 @@ import { todayISO, addDays } from './lib/dates.js';
 import { TEMPLATES } from './lib/templates.js';
 import { AGENTS, PLAYBOOKS } from './lib/agents.js';
 import { createTask, tickOnce, decideProposal } from './lib/runner.js';
+import { draftFor, scoreApplication } from './lib/intake.js';
 
 const T = todayISO();
 const d = (n) => addDays(T, n);
@@ -29,7 +30,7 @@ export const PROGRAM_AREAS = [
 ];
 
 function wipe() {
-  const tables = ['agent_notifications','agent_task_events','agent_tasks','agents','notification_settings','finding_waivers','activity_log','tasks','public_benefit_entries','communications','budgets','documents','metrics','deliverables','payments','payment_batches','agreements','agreement_templates','approvals','conditions','grants','diligence_checks','contacts','organizations','staff'];
+  const tables = ['outreach_drafts','application_events','applications','agent_notifications','agent_task_events','agent_tasks','agents','notification_settings','finding_waivers','activity_log','tasks','public_benefit_entries','communications','budgets','documents','metrics','deliverables','payments','payment_batches','agreements','agreement_templates','approvals','conditions','grants','diligence_checks','contacts','organizations','staff'];
   db.exec('PRAGMA foreign_keys = OFF');
   for (const t of tables) run(`DELETE FROM ${t}`);
   // No AUTOINCREMENT columns, so rowids naturally restart from 1 on an empty table.
@@ -846,13 +847,244 @@ function seed() {
     });
   }
 
+  seedApplications();
   seedAgentRuns();
 
-  const counts = ['organizations','grants','payments','deliverables','approvals','diligence_checks','documents','public_benefit_entries','agents','agent_tasks']
+  const counts = ['organizations','grants','payments','deliverables','approvals','diligence_checks','documents','public_benefit_entries','agents','agent_tasks','applications','outreach_drafts']
     .map((t) => `${t}=${one(`SELECT COUNT(*) n FROM ${t}`).n}`).join('  ');
   return counts;
 }
 
+
+
+/* The inbound queue.
+
+   Every application here is built to exercise a different branch of the
+   intake logic rather than to flatter it: one that cannot be funded at all,
+   one whose fiscal sponsor is unnamed, one that arrived without the documents,
+   one asking for more than the programme has left, one that has been sitting
+   untouched for long enough that the programme owes the applicant an apology.
+
+   Nothing is sent. Where a message has gone out it is because someone
+   approved the draft, and the approval is in the record. */
+function seedApplications() {
+  const APPS = [
+    {
+      // Strong, complete, with the Lead. The happy path.
+      org_name: 'Second Shift Learning', type: 'public_charity', ein: '83-4417206',
+      country: 'US', state: 'MI', city: 'Detroit', website: 'secondshift.example.org',
+      annual_budget: 1850000,
+      contact: ['Marisol Vega', 'mvega@example.org', 'Executive Director'],
+      program_area: 'Economic Resilience',
+      title: 'Evening retraining for shift workers displaced by automation',
+      summary: 'Second Shift Learning runs evening and weekend retraining cohorts for warehouse and logistics workers whose jobs have been automated, in Detroit and Flint. The programme combines a twelve-week technical curriculum with wage replacement for the hours workers give up, case management, and employer placement agreements with eleven regional employers. This grant would fund four cohorts of forty workers, the placement team, and an independent evaluation of wage outcomes twelve months after completion. We are asking for support over two years because placement outcomes cannot be measured in one.',
+      amount: 400000, months: 24,
+      attachments: ['Proposal or project plan', 'Project budget', 'Organisation budget', 'IRS determination letter'],
+      population: 'Warehouse and logistics workers in Wayne and Genesee counties',
+      round: 'shortlist', submitted: -34, moved: -12, assigned: 'Priya Raman',
+      acknowledged: true,
+      note: 'Priya has read it and wants a conversation about whether two years at this level is the right shape.',
+    },
+    {
+      // Complete and perfectly fundable — and nobody has touched it for 25
+      // days. The number the programme should be judged on.
+      org_name: 'Cedar County Adult Literacy', type: 'public_charity', ein: '39-1182044',
+      country: 'US', state: 'IA', city: 'Tipton', website: 'cedarliteracy.example.org',
+      annual_budget: 620000,
+      contact: ['Dale Brennan', 'dbrennan@example.org', 'Program Director'],
+      program_area: 'AI Literacy & Education',
+      title: 'Plain-language AI literacy for adult learners in rural Iowa',
+      summary: 'Cedar County Adult Literacy teaches reading, numeracy and digital skills to roughly nine hundred adult learners a year across six rural counties. Our tutors are now being asked questions about AI tools by learners who encounter them at work — in meatpacking scheduling, in benefits applications, in hiring. We would develop a plain-language AI literacy unit for adult learners reading below a ninth-grade level, train our forty-two volunteer tutors to teach it, and release the curriculum openly for other adult education providers. The unit would be classroom-tested with learners before release.',
+      amount: 95000, months: 12,
+      attachments: ['Proposal or project plan', 'Project budget', 'Organisation budget', 'IRS determination letter'],
+      population: 'Adult learners reading below a ninth-grade level',
+      round: 'received', submitted: -25, moved: -25,
+      acknowledged: true,
+    },
+    {
+      // Arrived without the paper. The commonest case by far.
+      org_name: 'Harborside Tenants Union', type: 'public_charity', ein: '26-3390118',
+      country: 'US', state: 'NY', city: 'Brooklyn',
+      annual_budget: 0,
+      contact: ['Imani Carter', 'icarter@example.org', null],
+      program_area: 'Civil Society & Accountability',
+      title: 'Challenging automated tenant screening',
+      summary: 'We help tenants who have been refused housing by automated screening systems to find out why and to challenge the decision.',
+      amount: 120000, months: null,
+      attachments: [],
+      round: 'screening', submitted: -16, moved: -9,
+      acknowledged: true, requestedInfo: true,
+    },
+    {
+      // Cannot be funded as submitted: a company.
+      org_name: 'Lumen Civic Analytics, Inc.', type: 'for_profit', ein: null,
+      country: 'US', state: 'CA', city: 'Oakland', website: 'lumencivic.example.com',
+      annual_budget: 2400000,
+      contact: ['Theo Sandoval', 'theo@example.com', 'Founder'],
+      program_area: 'Civil Society & Accountability',
+      title: 'Open dashboards for municipal algorithm registers',
+      summary: 'Lumen builds public dashboards that let residents see which algorithms their city government uses, what they decide, and how to appeal. We work with four city governments today and would use this grant to open-source the dashboard and offer it free to any municipality under 250,000 people. The code would be released under an Apache licence and we would not charge for the hosted version for cities below that threshold.',
+      amount: 180000, months: 18,
+      attachments: ['Proposal or project plan', 'Project budget'],
+      round: 'received', submitted: -6, moved: -6,
+      acknowledged: true,
+    },
+    {
+      // Cannot be funded as submitted: an individual.
+      org_name: 'Dr Ruth Oyelaran', type: 'individual', ein: null,
+      country: 'US', state: 'MA', city: 'Somerville',
+      annual_budget: 0,
+      contact: ['Ruth Oyelaran', 'r.oyelaran@example.org', 'Independent researcher'],
+      program_area: 'Health & Science Access',
+      title: 'Independent audit of clinical triage tooling',
+      summary: 'I am an independent researcher and former emergency physician. I would audit the triage tools now deployed in six regional hospital systems for differential performance by patient race and primary language, and publish the method and findings.',
+      amount: 85000, months: 12,
+      attachments: ['Proposal or project plan'],
+      round: 'received', submitted: -11, moved: -11,
+      acknowledged: true,
+    },
+    {
+      // Fiscally sponsored, sponsor not named — a stop, but a fixable one.
+      org_name: 'The Bayview Data Clinic', type: 'fiscally_sponsored', ein: null,
+      country: 'US', state: 'CA', city: 'San Francisco',
+      annual_budget: 310000,
+      contact: ['Nia Whitfield', 'nia@example.org', 'Project Lead'],
+      program_area: 'Local Communities',
+      title: 'A neighbourhood data clinic for Bayview–Hunters Point',
+      summary: 'The Bayview Data Clinic is a walk-in service where residents can get help with the automated systems that decide things about them: benefits eligibility, tenant screening, school assignment, credit. We are a fiscally sponsored project and have operated for two years on volunteer time. This grant would fund a half-time coordinator, two part-time advocates drawn from the neighbourhood, and the rent on a storefront two days a week.',
+      amount: 140000, months: 18,
+      attachments: ['Proposal or project plan', 'Project budget'],
+      round: 'screening', submitted: -19, moved: -13,
+      acknowledged: true,
+    },
+    {
+      // Outside the US: real, fundable, and expensive to paper.
+      org_name: 'Stichting Open Werk', type: 'foreign_charity', ein: null,
+      country: 'NL', city: 'Rotterdam', website: 'openwerk.example.nl',
+      annual_budget: 1100000,
+      contact: ['Sanne de Vries', 'sdevries@example.nl', 'Director'],
+      program_area: 'Economic Resilience',
+      title: 'Works council support on workplace automation',
+      summary: 'Stichting Open Werk trains and advises Dutch works councils on the automation of work: what the law entitles them to be told, how to read a vendor claim, and how to negotiate over scheduling and monitoring systems. We would extend the programme to the logistics and contact-centre sectors, train sixty council members, and publish a negotiating handbook in Dutch and English.',
+      amount: 220000, months: 24,
+      attachments: ['Proposal or project plan', 'Project budget', 'Organisation budget', 'Most recent audited accounts'],
+      round: 'screening', submitted: -21, moved: -15,
+      acknowledged: true,
+    },
+    {
+      // Asks for more than the programme has left this year.
+      org_name: 'Meridian Clinical Equity Network', type: 'public_charity', ein: '45-5120973',
+      country: 'US', state: 'IL', city: 'Chicago', website: 'meridianequity.example.org',
+      annual_budget: 4800000,
+      contact: ['Dr Anjali Shah', 'ashah@example.org', 'Chief Research Officer'],
+      program_area: 'Health & Science Access',
+      title: 'Multi-site evaluation of clinical decision support',
+      summary: 'Meridian would run a prospective evaluation of clinical decision-support tools across fourteen safety-net health centres, measuring differential recommendation quality by patient language, insurance status and race, and publishing both the instrument and the anonymised dataset. The work requires site coordinators at each location and an independent statistical team.',
+      amount: 600000, months: 24,
+      attachments: ['Proposal or project plan', 'Project budget', 'Organisation budget', 'IRS determination letter', 'Most recent audited accounts'],
+      round: 'received', submitted: -4, moved: -4,
+      acknowledged: true,
+    },
+    {
+      // Small organisation, very large ask relative to itself.
+      org_name: 'Rondo Neighborhood Trust', type: 'public_charity', ein: '41-7738402',
+      country: 'US', state: 'MN', city: 'Saint Paul',
+      annual_budget: 240000,
+      contact: ['Jerome Baptiste', 'jbaptiste@example.org', 'Director'],
+      program_area: 'Local Communities',
+      title: 'Rondo community technology centre',
+      summary: 'The Rondo Neighborhood Trust would open a community technology centre offering device access, help with online benefits and housing applications, and evening classes for older residents. The grant would cover the fit-out of a donated storefront, two staff, and the first eighteen months of operating costs.',
+      amount: 160000, months: 18,
+      attachments: ['Proposal or project plan', 'Project budget', 'IRS determination letter'],
+      round: 'received', submitted: -8, moved: -8,
+      acknowledged: true,
+    },
+    {
+      // Answered and closed, with the reason on the record.
+      org_name: 'Pinecrest Robotics Boosters', type: 'public_charity', ein: '82-2204781',
+      country: 'US', state: 'AZ', city: 'Mesa',
+      annual_budget: 95000,
+      contact: ['Hollis Ward', 'hward@example.org', 'Treasurer'],
+      program_area: 'AI Literacy & Education',
+      title: 'Competition travel for the high school robotics team',
+      summary: 'Funding for travel, lodging and entry fees so our high school robotics team can attend three regional competitions and the national championship.',
+      amount: 28000, months: 9,
+      attachments: ['Project budget'],
+      round: 'declined', submitted: -47, moved: -31,
+      acknowledged: true,
+      declineReason: 'We fund programmes that build AI and technology literacy at scale rather than the costs of individual school teams, and we are not able to support travel and competition fees.',
+      declineSent: true,
+    },
+  ];
+
+  const ACTOR = 'Jordan Reyes';
+  let seq = 0;
+  for (const a of APPS) {
+    seq += 1;
+    const ref = `APP-2026-${String(seq).padStart(4, '0')}`;
+    const r = insert('applications', {
+      ref, submitted_at: ts(a.submitted), fiscal_year: 2026,
+      org_name: a.org_name, stated_org_type: a.type, stated_ein: a.ein ?? null,
+      fiscal_sponsor_name: a.fiscal_sponsor_name ?? null,
+      country: a.country ?? 'US', state: a.state ?? null, city: a.city ?? null,
+      website: a.website ?? null, annual_budget: a.annual_budget || null,
+      contact_name: a.contact[0], contact_email: a.contact[1], contact_role: a.contact[2] ?? null,
+      program_area: a.program_area ?? null, project_title: a.title, summary: a.summary,
+      amount_requested: a.amount, currency: 'USD', period_months: a.months ?? null,
+      population_served: a.population ?? null,
+      attachments: JSON.stringify(a.attachments ?? []),
+      prior_grantee: a.prior ? 1 : 0, heard_via: a.heard ?? null,
+      round: a.round, round_changed_at: ts(a.moved), assigned_to: a.assigned ?? null,
+      decline_reason: a.declineReason ?? null, internal_note: a.note ?? null,
+      created_at: ts(a.submitted), updated_at: ts(a.moved),
+    });
+    const id = Number(r.lastInsertRowid);
+    const app = one('SELECT * FROM applications WHERE id = ?', id);
+    const score = scoreApplication(app);
+
+    const ev = (n, kind, summary, extra = {}) => insert('application_events', {
+      application_id: id, at: ts(n), actor: extra.actor ?? ACTOR, kind,
+      from_round: extra.from ?? null, to_round: extra.to ?? null,
+      summary, detail: extra.detail ?? null,
+    });
+    ev(a.submitted, 'submitted', `Application received — ${a.title}`, { actor: a.contact[0], to: 'received' });
+
+    const draft = (kind, status, when, opts = {}) => {
+      const d = draftFor(app, kind, { actor: ACTOR, score, extra: opts.extra ?? {} });
+      insert('outreach_drafts', {
+        application_id: id, kind: d.kind, to_name: app.contact_name, to_email: app.contact_email,
+        subject: d.subject, body: d.body, reason: d.reason, status,
+        drafted_at: ts(when), drafted_by: opts.by ?? 'Intake',
+        decided_at: status === 'draft' ? null : ts(when + 1),
+        decided_by: status === 'draft' ? null : ACTOR,
+        decided_note: null,
+      });
+      if (status === 'approved') {
+        insert('communications', {
+          grant_id: null, org_id: null, direction: 'outbound', channel: 'email',
+          subject: d.subject, body: `${d.body}\n\n[Simulated send — this demonstration does not deliver mail.]`,
+          occurred_at: ts(when + 1), logged_by: ACTOR,
+        });
+        ev(when + 1, 'outreach', `Sent: ${d.subject}`, { detail: 'Approved as drafted.' });
+      }
+    };
+
+    if (a.acknowledged) draft('acknowledgement', 'approved', a.submitted);
+
+    if (a.round !== 'received' && a.round !== 'declined') {
+      ev(a.moved, 'round', `Received → ${a.round[0].toUpperCase()}${a.round.slice(1)}`, { from: 'received', to: a.round });
+    }
+
+    /* Left deliberately unapproved: the drafts a person still has to read. */
+    if (a.requestedInfo) draft('request_info', 'draft', a.moved);
+    if (a.round === 'shortlist') draft('advanced', 'draft', a.moved, { extra: { to: 'shortlist' } });
+    if (a.round === 'declined') {
+      ev(a.moved, 'round', 'Screening → Declined', { from: 'screening', to: 'declined', detail: a.declineReason });
+      draft('declined', a.declineSent ? 'approved' : 'draft', a.moved, { extra: { reason: a.declineReason } });
+    }
+    if (a.note) ev(a.moved, 'note', a.note);
+  }
+}
 
 /* A few runs already on the board, so the page opens on work in progress
    rather than an empty state. Each one is driven by the real runner against

@@ -573,3 +573,130 @@ export interface FundPage {
   results: FundResult[];
   withheldCount: number;
 }
+
+/* ------------------------------------------------------------ the intake -- */
+
+export interface ApplyForm {
+  programs: string[];
+  orgTypes: { key: string; label: string }[];
+  attachmentOptions: string[];
+  guidance: { before: string; eligibility: string; timing: string; amounts: string };
+}
+
+export interface ScoreComponent {
+  key: string;
+  label: string;
+  points: number;
+  max: number;
+  note: string;
+  caveat?: string;
+}
+
+export interface Gate {
+  kind: 'stop' | 'route' | 'flag';
+  code: string;
+  label: string;
+  note: string;
+}
+
+export interface AppScore {
+  total: number;
+  band: 'closed' | 'blocked' | 'ready' | 'incomplete' | 'weak';
+  bandLabel: string;
+  components: ScoreComponent[];
+  gates: Gate[];
+  gaps: { key: string; label: string; ask: string }[];
+  headroom: { allocation: number; committed: number; remaining: number; typical: number } | null;
+  programGuess: string | null;
+}
+
+export interface Application {
+  id: number;
+  ref: string;
+  submitted_at: string;
+  fiscal_year: number;
+  org_name: string;
+  stated_org_type: string;
+  stated_ein: string | null;
+  fiscal_sponsor_name: string | null;
+  country: string;
+  state: string | null;
+  city: string | null;
+  website: string | null;
+  annual_budget: number | null;
+  contact_name: string;
+  contact_email: string;
+  contact_role: string | null;
+  program_area: string | null;
+  project_title: string;
+  summary: string;
+  amount_requested: number;
+  currency: string;
+  period_months: number | null;
+  population_served: string | null;
+  attachments: string;
+  prior_grantee: number;
+  heard_via: string | null;
+  round: string;
+  round_changed_at: string | null;
+  assigned_to: string | null;
+  decline_reason: string | null;
+  internal_note: string | null;
+  org_id: number | null;
+  grant_id: number | null;
+  score: AppScore;
+  waiting_days: number;
+}
+
+export interface ApplicationEvent {
+  id: number;
+  at: string;
+  actor: string;
+  kind: string;
+  from_round: string | null;
+  to_round: string | null;
+  summary: string;
+  detail: string | null;
+}
+
+export interface OutreachDraft {
+  id: number;
+  application_id: number;
+  kind: string;
+  to_name: string | null;
+  to_email: string | null;
+  subject: string;
+  body: string;
+  reason: string | null;
+  status: 'draft' | 'approved' | 'discarded' | 'superseded';
+  drafted_at: string;
+  drafted_by: string;
+  decided_at: string | null;
+  decided_by: string | null;
+  decided_note: string | null;
+  ref?: string;
+  org_name?: string;
+  project_title?: string;
+}
+
+export interface Round { key: string; label: string; sub: string }
+
+export interface InboundQueue {
+  applications: Application[];
+  rounds: Round[];
+  counts: Record<string, number>;
+  totals: {
+    open: number; blocked: number; ready: number; incomplete: number;
+    requested: number; pendingDrafts: number; stale: number;
+  };
+}
+
+export interface ApplicationDetail {
+  application: Application;
+  score: AppScore;
+  rounds: Round[];
+  nextRound: string | null;
+  events: ApplicationEvent[];
+  drafts: OutreachDraft[];
+  headroom: AppScore['headroom'];
+}

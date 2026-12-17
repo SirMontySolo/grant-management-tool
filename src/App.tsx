@@ -5,7 +5,7 @@ import { country, initials, usdShort } from './lib/format';
 import type { Bootstrap, Finding, Grant, Organization } from './lib/types';
 import {
   IconAgent, IconBudget, IconDashboard, IconDoc, IconGlobe, IconGrants, IconLibrary,
-  IconMoney, IconMoon, IconOrg, IconReport, IconSearch, IconShield, IconSun,
+  IconMail, IconMoney, IconMoon, IconOrg, IconReport, IconSearch, IconShield, IconSun,
 } from './components/icons';
 
 import Dashboard from './pages/Dashboard';
@@ -21,6 +21,8 @@ import PublicBenefit from './pages/PublicBenefit';
 import Library from './pages/Library';
 import Tasks from './pages/Tasks';
 import Fund from './pages/Fund';
+import Apply from './pages/Apply';
+import Inbound from './pages/Inbound';
 
 /* ------------------------------------------------------------------ search */
 
@@ -130,7 +132,7 @@ interface NavItem {
   label: string;
   icon: (p: { size?: number; className?: string }) => JSX.Element;
   end?: boolean;
-  key?: 'findings' | 'payments' | 'reports' | 'tasks';
+  key?: 'findings' | 'payments' | 'reports' | 'tasks' | 'inbound';
 }
 
 const NAV: { label: string; items: NavItem[] }[] = [
@@ -141,6 +143,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
       { to: '/compliance', label: 'Needs attention', icon: IconShield, key: 'findings' },
       { to: '/payments', label: 'Payments', icon: IconMoney, key: 'payments' },
       { to: '/reporting', label: 'Reporting', icon: IconReport, key: 'reports' },
+      { to: '/inbound', label: 'Inbound', icon: IconMail, key: 'inbound' },
       { to: '/tasks', label: 'Agent tasks', icon: IconAgent, key: 'tasks' },
     ],
   },
@@ -167,6 +170,7 @@ function InternalShell() {
   const { data: run } = useQuery<{ totals: { count: number } }>('/payment-run');
   const { data: overdue } = useQuery<unknown[]>('/deliverables?overdue=true');
   const { data: agentTasks } = useQuery<{ totals: { needs_you: number } }>('/agent-tasks');
+  const { data: inbound } = useQuery<{ totals: { stale: number; pendingDrafts: number } }>('/applications?round=open');
 
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'light');
   useEffect(() => {
@@ -179,6 +183,12 @@ function InternalShell() {
     payments: { n: run?.totals.count ?? 0 },
     reports: { n: overdue?.length ?? 0, tone: (overdue?.length ?? 0) > 0 ? 'warn' : undefined },
     tasks: { n: agentTasks?.totals.needs_you ?? 0, tone: 'crit' },
+    /* The count that belongs in the sidebar is not how many applications
+       there are — it is how many people are waiting on us. */
+    inbound: {
+      n: (inbound?.totals.stale ?? 0) + (inbound?.totals.pendingDrafts ?? 0),
+      tone: (inbound?.totals.stale ?? 0) > 0 ? 'crit' : 'warn',
+    },
   };
 
   return (
@@ -258,6 +268,7 @@ function InternalShell() {
               <Route path="/compliance" element={<Compliance />} />
               <Route path="/public-benefit" element={<PublicBenefit />} />
               <Route path="/library" element={<Library />} />
+              <Route path="/inbound" element={<Inbound />} />
               <Route path="/tasks" element={<Tasks />} />
             </Routes>
           </div>
@@ -276,6 +287,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/fund" element={<Fund />} />
+      <Route path="/apply" element={<Apply />} />
       <Route path="*" element={<InternalShell />} />
     </Routes>
   );

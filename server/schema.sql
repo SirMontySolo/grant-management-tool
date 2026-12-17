@@ -530,3 +530,110 @@ CREATE TABLE IF NOT EXISTS notification_settings (
   quiet_from     TEXT,
   quiet_to       TEXT
 );
+
+-- --------------------------------------------------------------------------
+-- Inbound applications
+--
+-- An application is not a grant, and the difference matters. A grant is a
+-- commitment the company has made and has to honour; an application is a
+-- request from someone outside, most of which will be declined. Keeping them
+-- in separate tables means an unfunded request never has to be filtered out of
+-- a payment query, a budget total or the public report, and a declined
+-- applicant is not carrying a grant number they were never given.
+--
+-- Everything in this table is what the applicant said about themselves. None
+-- of it is verified until the application reaches diligence and becomes an
+-- organisation record of its own. The column names say `stated_` where that
+-- distinction is easy to forget.
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS applications (
+  id                  INTEGER PRIMARY KEY,
+  ref                 TEXT NOT NULL UNIQUE,     -- APP-2026-0001
+  submitted_at        TEXT NOT NULL,
+  fiscal_year         INTEGER NOT NULL,
+
+  -- the applicant, as they describe themselves
+  org_name            TEXT NOT NULL,
+  stated_org_type     TEXT NOT NULL,   -- public_charity | fiscally_sponsored | foreign_charity |
+                                       -- government | individual | for_profit | unsure
+  stated_ein          TEXT,
+  fiscal_sponsor_name TEXT,
+  country             TEXT NOT NULL DEFAULT 'US',
+  state               TEXT,
+  city                TEXT,
+  website             TEXT,
+  annual_budget       REAL,
+
+  contact_name        TEXT NOT NULL,
+  contact_email       TEXT NOT NULL,
+  contact_role        TEXT,
+
+  -- the request
+  program_area        TEXT,
+  project_title       TEXT NOT NULL,
+  summary             TEXT NOT NULL,
+  amount_requested    REAL NOT NULL,
+  currency            TEXT NOT NULL DEFAULT 'USD',
+  period_months       INTEGER,
+  population_served   TEXT,
+  attachments         TEXT,            -- JSON array of what they said they sent
+  prior_grantee       INTEGER NOT NULL DEFAULT 0,
+  heard_via           TEXT,
+
+  -- where it has got to
+  round               TEXT NOT NULL DEFAULT 'received',
+                                       -- received | screening | shortlist | diligence |
+                                       -- invited | declined | withdrawn
+  round_changed_at    TEXT,
+  assigned_to         TEXT,
+  decline_reason      TEXT,
+  internal_note       TEXT,
+  org_id              INTEGER REFERENCES organizations(id),
+  grant_id            INTEGER REFERENCES grants(id),
+
+  created_at          TEXT NOT NULL,
+  updated_at          TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_applications_round ON applications(round, submitted_at);
+CREATE INDEX IF NOT EXISTS idx_applications_fy ON applications(fiscal_year);
+
+-- Each move from one round to the next, with who did it and why. An applicant
+-- is entitled to a straight answer about how long they sat where.
+CREATE TABLE IF NOT EXISTS application_events (
+  id              INTEGER PRIMARY KEY,
+  application_id  INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+  at              TEXT NOT NULL,
+  actor           TEXT NOT NULL,
+  kind            TEXT NOT NULL,   -- submitted | round | note | outreach | converted
+  from_round      TEXT,
+  to_round        TEXT,
+  summary         TEXT NOT NULL,
+  detail          TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_app_events ON application_events(application_id, at);
+
+-- Outreach to an applicant, drafted and waiting on a person.
+--
+-- This is deliberately not a row in `communications`. That table is a log of
+-- things that happened; a draft has not happened. Writing a draft there would
+-- make the grantee's correspondence history a record of what we meant to say,
+-- which is worse than useless at audit. A draft moves into `communications`
+-- only when someone approves it.
+CREATE TABLE IF NOT EXISTS outreach_drafts (
+  id              INTEGER PRIMARY KEY,
+  application_id  INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+  kind            TEXT NOT NULL,   -- acknowledgement | advanced | request_info |
+                                   -- declined | invitation
+  to_name         TEXT,
+  to_email        TEXT,
+  subject         TEXT NOT NULL,
+  body            TEXT NOT NULL,
+  reason          TEXT,            -- why this draft exists at all
+  status          TEXT NOT NULL DEFAULT 'draft',  -- draft | approved | discarded | superseded
+  drafted_at      TEXT NOT NULL,
+  drafted_by      TEXT NOT NULL,
+  decided_at      TEXT,
+  decided_by      TEXT,
+  decided_note    TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_outreach_app ON outreach_drafts(application_id, status);

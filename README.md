@@ -199,6 +199,53 @@ that one"* rather than a confident guess.
 
 ![Changes waiting on a decision](docs/img/agent-task-changes.png)
 
+### Inbound
+
+Requests arrive through a public form at **`/apply`** and land in a queue at
+**Inbound**. The thing worth getting right on the form is not the form, it is
+the order of the questions: asking an organisation to write eight hundred words
+and only then telling them we cannot fund their legal form is the rudest thing
+a grants programme does. So eligibility is asked first and answered
+immediately — a for-profit is told plainly, a fiscally sponsored project is
+told the grant goes to its sponsor, a charity outside the US is told that
+funding it is possible but slower — before anyone has spent an evening on the
+rest.
+
+Each application is **scored out of 100 on whether it can be assessed**, which
+is not the same as whether it is any good:
+
+| | |
+|---|---|
+| **Lands in a programme** (30) | Which pile it belongs in, by keyword match against the programme descriptions. The screen says that is all it is. |
+| **Fits what is left** (25) | The ask against the uncommitted allocation in that programme, and against what a grant there usually costs. |
+| **Arrived complete** (45) | Tax identification, amount, period, organisation budget, a description of substance, a proposal, a budget, a named contact. Each gap is a sentence you could paste into an email. |
+
+**Eligibility is a gate, not a score.** A for-profit company is not a weak
+applicant; it is one we cannot make a charitable grant to. Gates come back
+separately and advancing past one needs a written reason, exactly as overriding
+a blocker does elsewhere. A fiscally sponsored project that has not named its
+sponsor is stopped too — and that one is fixable by asking.
+
+The loudest number on the screen is **how long someone has been waiting**, not
+how many applications there are.
+
+**Outreach is drafted, never sent.** Moving an application to shortlist or
+diligence, declining it, or converting it to a grant writes the message that
+should go with it, and a person approves or edits it. Only approval writes to
+the correspondence log — a draft lives in its own table, because that log is a
+record of what was said, and filling it with what we meant to say is worse than
+useless at audit. Moving from *received* to *screening* drafts nothing, because
+an email about our own internal bookkeeping is noise dressed up as
+transparency.
+
+Converting an invited application creates the organisation record from what the
+applicant told us, with a note on the file saying exactly that: none of it is
+verified until diligence runs.
+
+![The inbound queue](docs/img/inbound.png)
+
+![A drafted letter waiting on a person](docs/img/inbound-draft.png)
+
 ### The public page
 
 The fund has a front door of its own at **`/fund`** — *Anthropic* **Philanthropic
@@ -268,7 +315,9 @@ entity, and a before/after diff.
 | **Budget** | Allocation against commitments and cash out, by programme |
 | **Public benefit** | Source data for the annual report |
 | **Agent tasks** | Delegated work: create, monitor, decide on every change, notify |
+| **Inbound** | Applications from the public form: scored, staged, with the letter drafted |
 | **The fund** (`/fund`) | The public page: current report, key recipients, where it went |
+| **Apply** (`/apply`) | The public application form: eligibility answered first |
 | **Library** | Templates, registers, the complete change log |
 
 ![A grant](docs/img/grant-detail.png)
@@ -282,7 +331,7 @@ printed.
 
 ```
 server/
-  schema.sql        25 tables; the design notes are in the header
+  schema.sql        28 tables; the design notes are in the header
   db.js             node:sqlite wrapper
   lib/rules.js      the rules engine — 33 rules, one evaluator
   lib/dates.js      bank holidays, banking days, fiscal years
@@ -292,7 +341,8 @@ server/
   lib/agents.js     the six agent playbooks — suggest / plan / execute
   lib/runner.js     the task loop, autonomy guards, proposal application
   lib/briefing.js   the pre-run briefing — a dry run, rolled back
-  routes/           core · money · ops · insight · agents · publicsite
+  lib/intake.js     eligibility gates, scoring, rounds, drafted outreach
+  routes/           core · money · ops · insight · agents · publicsite · intake
 src/
   pages/            one file per screen
   components/       ui.tsx · charts.tsx · FindingRow.tsx · BriefChat.tsx · icons.tsx

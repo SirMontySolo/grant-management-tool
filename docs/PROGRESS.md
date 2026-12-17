@@ -5,6 +5,31 @@ done and what is next. Newest first.
 
 ## Done
 
+### Inbound intake — `/apply` (public) and `/inbound` (internal)
+Public application form, scoring, rounds, and outreach drafted for approval.
+
+- `server/lib/intake.js` — eligibility gates (stop / route / flag), scoring out
+  of 100 on three dimensions (lands in a programme 30, fits what is left 25,
+  arrived complete 45), the round ladder, and the five letter templates.
+  Eligibility is a gate, never points.
+- `server/routes/intake.js` — the public POST (the only thing it can create is
+  an application) and the internal queue, round moves, drafts, approval and
+  conversion to a grant.
+- Three new tables: `applications`, `application_events`, `outreach_drafts`.
+  A draft is **not** a row in `communications`; only approving it writes there.
+- `src/pages/Apply.tsx` (eligibility asked and answered first),
+  `src/pages/Inbound.tsx` (queue + drawer), `.apply-*` / `.score-*` / `.gate` /
+  `.draft` styles.
+- Ten seeded applications, each exercising a different branch: ineligible
+  company, individual, fiscally sponsored with no sponsor named, foreign
+  charity needing ED/ER, arrived-without-documents, over-budget ask,
+  concentration risk, one sitting untouched for 25 days, one declined with the
+  letter already approved.
+- Verified end to end in the browser: submitted through the public form,
+  scored 100, advanced twice, the letter drafted and approved, then converted
+  to `GR-2026-0020` with the organisation created from the applicant's own
+  account and a note saying so.
+
 ### The public page — `/fund`
 *Anthropic* **Philanthropic Fund**: the external front door. Current Public
 Benefit Report, key recipients, where the money went by programme and place,
@@ -25,16 +50,11 @@ headline figures, giving beyond grants.
 
 ## Next
 
-1. **Inbound grant intake.** Public application form and landing page; an
-   inbound queue in the internal tool; scoring on fit, eligibility, amount
-   against budget, and completeness; rounds; outreach drafted — never sent —
-   when an application advances, queued for a person to approve. Reuse the
-   agent proposal/approval machinery rather than building a second one.
-2. **Employee giving dashboard.** What staff can give to, the matching-gift
+1. **Employee giving dashboard.** What staff can give to, the matching-gift
    policy and remaining match budget, payroll giving, volunteering hours, and
    their own history. Matched amounts roll into the public benefit totals the
    way `public_benefit_entries` already do (`matching_gifts` category exists).
-3. Backlog: both-theme passes on each new screen, print styles, rules coverage
+2. Backlog: both-theme passes on each new screen, print styles, rules coverage
    for the new tables, screenshots, README and DOMAIN updates.
 
 ## Conventions worth not rediscovering

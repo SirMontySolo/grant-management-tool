@@ -1145,6 +1145,113 @@ table.t td.when, table.t th.when { white-space: nowrap; }
   .pub-hero h1 { font-size: 27px; }
 }
 
+/* ==========================================================================
+   The application form (/apply) and the inbound queue
+   ========================================================================== */
+
+.apply-hero { padding-bottom: 30px; }
+.apply-notes { display: grid; gap: 11px; margin-top: 4px; max-width: 74ch; }
+.apply-notes > div { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; line-height: 1.6; color: var(--ink-2); }
+.apply-notes svg { flex: none; margin-top: 3px; color: var(--ink-3); }
+
+.apply-form { max-width: 720px; }
+.apply-step { border: 0; padding: 0; margin: 0 0 34px; }
+.apply-step legend {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 17px; font-weight: 640; letter-spacing: -0.015em;
+  margin-bottom: 18px; padding: 0;
+}
+.apply-n {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 23px; height: 23px; border-radius: 50%;
+  background: var(--ink); color: var(--ink-inv);
+  font-size: 12px; font-weight: 650;
+}
+.apply-field { display: block; margin-bottom: 16px; }
+.apply-field > span { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.apply-field .ctl { width: 100%; }
+.apply-field textarea.ctl { line-height: 1.6; resize: vertical; }
+.apply-field small { display: block; font-size: 11.5px; color: var(--ink-3); margin-top: 5px; line-height: 1.5; }
+.apply-field small.warnish { color: var(--warn-ink); }
+.apply-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 14px; }
+
+/* The immediate answer to "what kind of organisation are you". Said here, in
+   the second it is asked, rather than in a decline letter three weeks later. */
+.apply-reply {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 12px 14px; border-radius: var(--radius-sm); margin: -4px 0 18px;
+  font-size: 13px; line-height: 1.6;
+  border: 1px solid var(--border); background: var(--surface-2);
+}
+.apply-reply p { margin: 0; }
+.apply-reply svg { flex: none; margin-top: 2px; }
+.apply-reply.ok { background: var(--good-wash); border-color: var(--good-border); color: var(--good-ink); }
+.apply-reply.note { background: var(--accent-wash); border-color: var(--accent-border); color: var(--accent-ink); }
+.apply-reply.stop { background: var(--crit-wash); border-color: var(--crit-border); color: var(--crit-ink); }
+
+.apply-hint { font-size: 12.5px; line-height: 1.6; color: var(--ink-2); margin: -6px 0 14px; max-width: 64ch; }
+.apply-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 9px 18px; }
+.apply-check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.apply-submit { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding-top: 6px; }
+.apply-submit .pub-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+.apply-done { max-width: 64ch; }
+.apply-done-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: var(--good-wash); color: var(--good-ink);
+  border: 1px solid var(--good-border); margin-bottom: 18px;
+}
+
+/* ------------------------------------------------------- the inbound queue */
+
+/* Where the readiness points came from, at a glance. The segments are
+   proportional to what each part is worth, so a full bar is a full bar and a
+   gap is visibly in one place rather than spread thin. */
+.score-bar { display: flex; gap: 2px; flex: 1; min-width: 80px; max-width: 130px; height: 6px; }
+.score-seg { display: block; background: var(--surface-3); border-radius: 2px; overflow: hidden; }
+.score-seg > span { display: block; height: 100%; border-radius: 2px; background: var(--b450); }
+.score-seg.budget > span { background: var(--b350); }
+.score-seg.complete > span { background: var(--b250); }
+
+.score-note { font-size: 12px; line-height: 1.55; color: var(--ink-2); margin: 3px 0 0; }
+.score-caveat { font-size: 11px; line-height: 1.5; color: var(--ink-3); margin: 4px 0 0; font-style: italic; }
+
+.gate { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); }
+.gate svg { flex: none; margin-top: 2px; }
+.gate.stop { background: var(--crit-wash); border-color: var(--crit-border); }
+.gate.stop svg, .gate.stop .gate-label { color: var(--crit-ink); }
+.gate.route { background: var(--accent-wash); border-color: var(--accent-border); }
+.gate.route svg, .gate.route .gate-label { color: var(--accent-ink); }
+.gate.flag { background: var(--warn-wash); border-color: var(--warn-border); }
+.gate.flag svg, .gate.flag .gate-label { color: var(--warn-ink); }
+.gate-label { font-size: 12.5px; font-weight: 650; }
+.gate-note { font-size: 12px; line-height: 1.55; color: var(--ink-2); margin: 3px 0 0; }
+
+.gap-list { margin: 0 0 12px; padding-left: 18px; }
+.gap-list li { font-size: 12.5px; line-height: 1.6; color: var(--ink-2); margin-bottom: 4px; }
+
+.app-summary { font-size: 13.5px; line-height: 1.7; color: var(--ink-2); margin: 0; white-space: pre-wrap; }
+
+/* A drafted letter, as a thing waiting on a person rather than a log entry. */
+.draft { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); padding: 14px 15px; }
+.draft.draft { border-color: var(--warn-border); background: var(--warn-wash); }
+.draft.approved, .draft.discarded, .draft.superseded { opacity: .82; }
+.draft-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.draft-subject { font-size: 13.5px; font-weight: 640; line-height: 1.35; }
+.draft-meta { font-size: 11px; color: var(--ink-3); margin-top: 3px; }
+.draft-reason { font-size: 12px; line-height: 1.55; color: var(--ink-2); margin: 0 0 10px; font-style: italic; }
+.draft-body-read, .draft-body {
+  font-family: inherit; font-size: 12.5px; line-height: 1.65; color: var(--ink-2);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 11px 13px; margin: 0; white-space: pre-wrap; max-height: 260px; overflow-y: auto; width: 100%;
+}
+.draft-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 11px; }
+.draft-note { font-size: 11px; color: var(--ink-3); }
+
+.cell-sub.crit { color: var(--crit-ink); }
+.when .crit { color: var(--crit-ink); font-weight: 600; }
+
 @media print {
   .sidebar, .topbar, .page-actions, .btn { display: none !important; }
   .app { grid-template-columns: 1fr; }
